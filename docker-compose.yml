@@ -1,5 +1,7 @@
 # 개발:  docker compose up -d db          (DB만 띄우고 백엔드·프론트는 로컬에서 실행)
 # 배포:  docker compose --profile prod up -d --build
+# HTTPS(운영 필수, 로그인 쿠키가 Secure 라서): .env 에 DOMAIN 과 WEB_PORT=127.0.0.1:8081 을 넣고 --profile https 를 함께 준다
+# 사진을 S3 호환 저장소에 둘 때: .env 에 STORAGE_TYPE=s3 등을 넣고 --profile s3 를 함께 준다 (AWS S3 를 쓰면 s3 프로필은 필요 없다)
 services:
   db:
     image: postgres:16-alpine
@@ -28,6 +30,21 @@ services:
       # 비어 있으면 관리자 계정을 만들지 않고 경고만 남긴다 (.env에 꼭 설정)
       ADMIN_LOGIN_ID: ${ADMIN_LOGIN_ID:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      # 비어 있으면 알림은 로그로만 남긴다
+      DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL:-}
+      # 사진 저장소: local(아래 uploads 볼륨) 또는 s3
+      STORAGE_TYPE: ${STORAGE_TYPE:-local}
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      S3_REGION: ${S3_REGION:-ap-northeast-2}
+      S3_BUCKET: ${S3_BUCKET:-rental}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-}
+      # 메일 알림: 비어 있으면 메일을 보내지 않는다
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-no-reply@dgsw.hs.kr}
     volumes:
       - uploads:/app/uploads
     depends_on:
@@ -44,6 +61,36 @@ services:
       - backend
     restart: unless-stopped
 
+  # HTTPS 앞단 (Let's Encrypt 자동 인증서). 이때 web 은 WEB_PORT=127.0.0.1:8081 처럼 밖으로 열지 않는다
+  https:
+    profiles: [https]
+    image: caddy:2.11.6-alpine
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on:
+      - web
+    restart: unless-stopped
+
+  # 자체 호스팅용 S3 호환 저장소 (SeaweedFS). MinIO 공식 이미지는 Docker Hub 배포가 끊겨 이것을 쓴다
+  s3:
+    profiles: [s3]
+    image: chrislusf/seaweedfs:4.48
+    command: server -dir=/data -s3 -s3.port=8333 -volume.max=20
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:-rental}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:-rental-secret}
+    volumes:
+      - s3-data:/data
+    restart: unless-stopped
+
 volumes:
   db-data:
   uploads:
+  s3-data:
+  caddy-data:

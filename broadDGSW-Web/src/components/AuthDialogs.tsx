@@ -4,7 +4,7 @@ import { ApiError, api } from '../api/client'
 import { useDepartments } from '../api/queries'
 import { useApp } from '../auth/AppContext'
 import logo from '../assets/dgsw-logo.png'
-import { ORG_NAME } from '../mocks/data'
+import { ORG_NAME } from '../lib/constants'
 
 function ErrorLine({ message }: { message: string }) {
   return (
@@ -95,8 +95,8 @@ function SignupDialog() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
-  const dept = departments.find((d) => d.id === form.dept)
-  const hasSub = !!dept?.children?.length
+  const dept = departments.find((d) => String(d.id) === form.dept)
+  const hasSub = !!dept?.children.length
   const set = (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setForm((f) => ({ ...f, [key]: e.target.value, ...(key === 'dept' ? { sub: '', position: '' } : {}) }))
 
@@ -114,7 +114,7 @@ function SignupDialog() {
         loginId: form.id.trim(),
         email: form.email.trim() || undefined,
         password: form.pw,
-        departmentId: hasSub ? form.sub : form.dept,
+        departmentId: Number(hasSub ? form.sub : form.dept),
         position: hasSub ? form.position.trim() : undefined,
       })
       openModal('login')
@@ -143,7 +143,7 @@ function SignupDialog() {
         </div>
         <div className="field">
           <label htmlFor="su-pw">비밀번호 *</label>
-          <input id="su-pw" className="input" type="password" value={form.pw} onChange={set('pw')} autoComplete="new-password" />
+          <input id="su-pw" className="input" type="password" value={form.pw} onChange={set('pw')} autoComplete="new-password" placeholder="8자 이상" />
         </div>
         <div className="field">
           <label htmlFor="su-dept">부서 * <span className="font-normal text-n-500">· {ORG_NAME}</span></label>
@@ -162,7 +162,7 @@ function SignupDialog() {
               <label htmlFor="su-sub">학년부 *</label>
               <select id="su-sub" className="input" value={form.sub} onChange={set('sub')}>
                 <option value="">선택</option>
-                {dept!.children!.map((c) => (
+                {dept!.children.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
                   </option>

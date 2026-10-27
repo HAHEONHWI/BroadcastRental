@@ -3,3 +3,6 @@
 .idea/
 .vscode/
 .claude/
+
+# 로컬에서 올린 장비 사진
+Backend/uploads/

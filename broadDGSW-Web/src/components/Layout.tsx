@@ -56,28 +56,29 @@ function Header({ onMenu, drawerOpen }: { onMenu: () => void; drawerOpen: boolea
   const isMobile = useIsMobile()
   const navigate = useNavigate()
   const { pathname } = useLocation()
-  const [adminOpen, setAdminOpen] = useState(false)
-  useEffect(() => setAdminOpen(false), [pathname])
+  // 메뉴를 연 페이지를 기억해 두면 다른 페이지로 가는 순간 저절로 닫힌다
+  const [adminOpenAt, setAdminOpenAt] = useState<string | null>(null)
+  const adminOpen = adminOpenAt === pathname
 
   const linkColor = (to: string) => (isCurrent(pathname, to) ? 'var(--color-accent)' : 'var(--color-text)')
 
   return (
     <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md">
-      <div className="mx-auto flex h-[clamp(64px,7vw,88px)] max-w-[1440px] items-center gap-[clamp(16px,4vw,64px)] px-[clamp(16px,3vw,40px)]">
+      <div className="mx-auto flex h-[clamp(64px,5.6vw,70px)] max-w-[1440px] items-center gap-[clamp(16px,3.2vw,51px)] px-[clamp(16px,2.4vw,32px)]">
         <button onClick={() => navigate('/')} aria-label="홈" className="flex flex-none cursor-pointer items-center gap-3 border-0 bg-transparent p-0 text-ink">
-          <img src={logo} alt="DGSW" className="block h-[clamp(26px,2.6vw,38px)] w-auto" />
-          <span className="text-[clamp(18px,2.1vw,30px)] font-normal tracking-[-0.03em] whitespace-nowrap">방송실 장비대여</span>
+          <img src={logo} alt="DGSW" className="block h-[clamp(26px,2.08vw,30px)] w-auto" />
+          <span className="text-[clamp(18px,1.68vw,24px)] font-normal tracking-[-0.03em] whitespace-nowrap">방송실 장비대여</span>
         </button>
         {!isMobile && (
-          <nav className="flex items-center gap-[clamp(20px,3.4vw,52px)]">
+          <nav className="flex items-center gap-[clamp(20px,2.72vw,42px)]">
             {SERVICE.slice(1, 3).map((n) => (
-              <NavLink key={n.to} to={n.to} className="py-1.5 text-[clamp(16px,1.5vw,20px)] whitespace-nowrap no-underline hover:!text-accent" style={{ color: linkColor(n.to) }}>
+              <NavLink key={n.to} to={n.to} className="py-1.5 text-[clamp(16px,1.2vw,16px)] whitespace-nowrap no-underline hover:!text-accent" style={{ color: linkColor(n.to) }}>
                 {n.label}
               </NavLink>
             ))}
             {user?.role === 'ADMIN' && (
               <div className="relative">
-                <button onClick={() => setAdminOpen(!adminOpen)} className="flex cursor-pointer items-center gap-1 border-0 bg-transparent py-1.5 font-[inherit] text-[clamp(16px,1.5vw,20px)] whitespace-nowrap hover:text-accent" style={{ color: pathname.startsWith('/admin') ? 'var(--color-accent)' : 'var(--color-text)' }}>
+                <button onClick={() => setAdminOpenAt(adminOpen ? null : pathname)} className="flex cursor-pointer items-center gap-1 border-0 bg-transparent py-1.5 font-[inherit] text-[clamp(16px,1.2vw,16px)] whitespace-nowrap hover:text-accent" style={{ color: pathname.startsWith('/admin') ? 'var(--color-accent)' : 'var(--color-text)' }}>
                   관리
                   <CaretDown size={15} />
                 </button>
@@ -98,10 +99,10 @@ function Header({ onMenu, drawerOpen }: { onMenu: () => void; drawerOpen: boolea
         <span className="flex-1" />
         {!user && !isMobile && (
           <div className="flex gap-2.5">
-            <button className="btn btn-secondary px-[clamp(16px,2vw,30px)] py-[clamp(9px,1vw,14px)] text-[clamp(15px,1.4vw,19px)] font-normal" onClick={() => openModal('login')}>
+            <button className="btn btn-secondary px-[clamp(16px,1.6vw,24px)] py-[clamp(9px,0.8vw,11px)] text-[clamp(15px,1.12vw,15px)] font-normal" onClick={() => openModal('login')}>
               로그인
             </button>
-            <button className="btn btn-primary px-[clamp(16px,2vw,34px)] py-[clamp(9px,1vw,14px)] text-[clamp(15px,1.4vw,19px)] font-normal" onClick={() => openModal('signup')}>
+            <button className="btn btn-primary px-[clamp(16px,1.6vw,27px)] py-[clamp(9px,0.8vw,11px)] text-[clamp(15px,1.12vw,15px)] font-normal" onClick={() => openModal('signup')}>
               회원가입
             </button>
           </div>
@@ -157,7 +158,7 @@ function Drawer({ onClose }: { onClose: () => void }) {
           <div className="flex flex-col">
             <span className="text-base font-semibold">{user.name}</span>
             <span className="text-[13px] text-n-500">
-              {user.dept}
+              {user.departmentName ?? (user.role === 'ADMIN' ? '관리자' : '')}
               {user.position ? ` · ${user.position}` : ''}
             </span>
           </div>
@@ -179,7 +180,7 @@ function Drawer({ onClose }: { onClose: () => void }) {
       ))}
       <div className="mt-4">
         {user ? (
-          <button className="btn btn-secondary" onClick={() => { logout(); onClose() }}>
+          <button className="btn btn-secondary" onClick={() => { void logout(); onClose() }}>
             <SignOut size={16} />
             로그아웃
           </button>
@@ -218,7 +219,7 @@ function BottomNav({ onMenu }: { onMenu: () => void }) {
 function Footer() {
   return (
     <footer className="mt-auto bg-[#1a1b20] text-[#e9eaee]">
-      <div className="mx-auto flex max-w-[1440px] flex-col gap-4 px-[clamp(16px,3vw,64px)] pt-[clamp(40px,4vw,56px)] pb-[clamp(40px,4vw,56px)] max-[899px]:pb-24">
+      <div className="mx-auto flex max-w-[1440px] flex-col gap-4 px-[clamp(16px,2.4vw,51px)] pt-[clamp(40px,3.2vw,45px)] pb-[clamp(40px,3.2vw,45px)] max-[899px]:pb-24">
         <div className="flex items-center gap-2.5">
           <img src={logo} alt="DGSW" className="block h-[26px] w-auto" />
           <div className="flex flex-col leading-tight">
@@ -248,17 +249,18 @@ function Toast() {
 
 export function Layout() {
   const isMobile = useIsMobile()
-  const [drawer, setDrawer] = useState(false)
   const { pathname } = useLocation()
+  const [drawerAt, setDrawerAt] = useState<string | null>(null)
+  const drawer = drawerAt === pathname
+  const setDrawer = (open: boolean) => setDrawerAt(open ? pathname : null)
   useEffect(() => {
-    setDrawer(false)
     window.scrollTo(0, 0)
   }, [pathname])
 
   return (
     <div className="flex min-h-screen flex-col">
       <Header onMenu={() => setDrawer(!drawer)} drawerOpen={drawer} />
-      <main className="mx-auto flex w-full max-w-[1440px] flex-col gap-8 px-[clamp(16px,3vw,40px)] pt-[clamp(20px,3.4vw,48px)] pb-[clamp(40px,5vw,80px)]">
+      <main className="mx-auto flex w-full max-w-[1440px] flex-col gap-8 px-[clamp(16px,2.4vw,32px)] pt-[clamp(20px,2.72vw,38px)] pb-[clamp(40px,4vw,64px)]">
         <Outlet />
       </main>
       <Footer />

@@ -8,6 +8,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -45,6 +46,28 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 			.collect(Collectors.toMap(f -> f.getField(), f -> String.valueOf(f.getDefaultMessage()), (a, b) -> a));
 		pd.setProperty("fields", fields);
 		return ResponseEntity.badRequest().body(pd);
+	}
+
+	/** Spring MVC 기본 예외(잘못된 파라미터, 없는 경로, 메서드 불일치 등)에도 code 를 붙인다 */
+	@Override
+	protected ResponseEntity<Object> handleExceptionInternal(Exception e, Object body, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+		// 일부 예외는 body 없이 넘어오고, 부모 클래스가 예외의 ProblemDetail 을 꺼내 쓴다
+		if (body == null && e instanceof ErrorResponse er) {
+			body = er.getBody();
+		}
+		if (body instanceof ProblemDetail pd && (pd.getProperties() == null || !pd.getProperties().containsKey("code"))) {
+			ErrorCode code = switch (status.value()) {
+				case 401 -> ErrorCode.UNAUTHORIZED;
+				case 403 -> ErrorCode.FORBIDDEN;
+				case 404 -> ErrorCode.NOT_FOUND;
+				default -> status.is4xxClientError() ? ErrorCode.INVALID_INPUT : ErrorCode.INTERNAL_ERROR;
+			};
+			pd.setProperty("code", code.name());
+			if (code == ErrorCode.INVALID_INPUT || code == ErrorCode.INTERNAL_ERROR) {
+				pd.setDetail(code.getMessage());
+			}
+		}
+		return super.handleExceptionInternal(e, body, headers, status, request);
 	}
 
 	@ExceptionHandler(Exception.class)

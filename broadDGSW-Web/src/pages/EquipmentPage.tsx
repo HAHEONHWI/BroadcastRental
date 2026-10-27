@@ -2,7 +2,7 @@ import { ArrowCounterClockwise, CaretRight, Heart, ListBullets, MagnifyingGlass,
 import { useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { today } from '../api/client'
-import { useAllRentals, useCategories, useEquipmentList, useFavorites, useLocations, useToggleFavorite } from '../api/queries'
+import { useCategories, useEquipmentList, useFavorites, useLocations, useSchedule, useToggleFavorite } from '../api/queries'
 import type { Equipment, EquipmentStatus } from '../api/types'
 import { useApp } from '../auth/AppContext'
 import { CategoryIcon } from '../components/CategoryIcon'
@@ -16,15 +16,16 @@ const STATUSES: EquipmentStatus[] = ['대여가능', '대여중', '수리중', '
 /** 하트 버튼: 로그인하지 않았으면 로그인 창을 연다 */
 export function useFavoriteToggle() {
   const { user, openModal } = useApp()
-  const { data: favs = [] } = useFavorites()
+  const { data: favs = [] } = useFavorites(!!user)
   const toggle = useToggleFavorite()
+  const isFav = (id: number) => !!user && favs.includes(id)
   return {
-    isFav: (id: string) => !!user && favs.includes(id),
-    toggle: (id: string) => (user ? toggle.mutate(id) : openModal('login')),
+    isFav,
+    toggle: (id: number) => (user ? toggle.mutate({ id, on: isFav(id) }) : openModal('login')),
   }
 }
 
-function FavButton({ id, size = 16 }: { id: string; size?: number }) {
+function FavButton({ id, size = 16 }: { id: number; size?: number }) {
   const fav = useFavoriteToggle()
   const on = fav.isFav(id)
   return (
@@ -46,7 +47,7 @@ function useFiltered(list: Equipment[]) {
   const q = f.q.trim().toLowerCase()
   const rows = list.filter(
     (e) =>
-      (!q || e.name.toLowerCase().includes(q) || e.id.toLowerCase().includes(q)) &&
+      (!q || e.name.toLowerCase().includes(q) || e.assetNo.toLowerCase().includes(q)) &&
       (f.cat === '전체' || e.category === f.cat) &&
       (f.loc === '전체' || e.location === f.loc) &&
       (f.status === '전체' || e.status === f.status),
@@ -102,7 +103,7 @@ function DesktopList({ list }: { list: Equipment[] }) {
         <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,220px),1fr))] gap-3">
           {rows.map((e) => (
             <div key={e.id} className="flex flex-col gap-1 rounded-2xl bg-card p-3 hover:shadow-md">
-              <button onClick={() => navigate(`/equipment/${e.id}`)} aria-label={`${e.name} 상세 보기`} className="grid aspect-[1.3/1] cursor-pointer place-items-center rounded-[10px] border-0 bg-white p-0 text-n-600 hover:text-accent">
+              <button onClick={() => navigate(`/equipment/${e.id}`)} aria-label={`${e.name} 상세 보기`} className="grid aspect-[1.3/1] cursor-pointer place-items-center overflow-hidden rounded-[10px] border-0 bg-white p-0 text-n-600 hover:text-accent">
                 <EquipmentThumb eq={e} />
               </button>
               <div className="flex flex-1 flex-col gap-[5px] px-1 pt-2.5 pb-0.5">
@@ -110,10 +111,10 @@ function DesktopList({ list }: { list: Equipment[] }) {
                   <span className={EQUIPMENT_TAG[e.status]}>{e.status}</span>
                   <FavButton id={e.id} />
                 </div>
-                <button onClick={() => navigate(`/equipment/${e.id}`)} className="cursor-pointer border-0 bg-transparent p-0 text-left font-[inherit] text-[clamp(18px,1.6vw,21px)] font-bold tracking-[-0.02em] text-ink hover:text-accent">
+                <button onClick={() => navigate(`/equipment/${e.id}`)} className="cursor-pointer border-0 bg-transparent p-0 text-left font-[inherit] text-[clamp(17px,1.28vw,17px)] font-bold tracking-[-0.02em] text-ink hover:text-accent">
                   {e.name}
                 </button>
-                <span className="text-[13px] text-n-500">{e.id} · {e.category}</span>
+                <span className="text-[13px] text-n-500">{e.assetNo} · {e.category}</span>
                 <div className="mt-auto flex justify-between gap-2 pt-1 text-[13px] text-n-400">
                   <span className="flex min-w-0 items-center gap-1"><MapPin />{e.location}</span>
                   <span className="flex-none whitespace-nowrap">가능 <b className="font-medium text-ink">{e.avail}</b> / {e.qty}</span>
@@ -131,7 +132,7 @@ function DesktopList({ list }: { list: Equipment[] }) {
             <tbody>
               {rows.map((e) => (
                 <tr key={e.id}>
-                  <td className="text-sm text-n-400">{e.id}</td>
+                  <td className="text-sm text-n-400">{e.assetNo}</td>
                   <td>
                     <button onClick={() => navigate(`/equipment/${e.id}`)} className="flex cursor-pointer items-center gap-2 border-0 bg-transparent p-0 font-[inherit] text-ink hover:text-accent">
                       <CategoryIcon category={e.category} color="var(--color-neutral-500)" />
@@ -185,8 +186,8 @@ function MobileList({ list }: { list: Equipment[] }) {
       <div className="-mt-4 flex flex-col">
         {sorted.map((e) => (
           <button key={e.id} onClick={() => navigate(`/equipment/${e.id}`)} className="flex cursor-pointer items-center gap-3.5 border-0 border-b border-solid border-n-900 bg-transparent py-3.5 text-left font-[inherit] text-ink">
-            <span className="grid h-14 w-14 flex-none place-items-center rounded-xl bg-surface text-n-500">
-              <EquipmentThumb eq={e} imgWidth="80%" iconSize={24} />
+            <span className="grid h-14 w-14 flex-none place-items-center overflow-hidden rounded-xl bg-surface text-n-500">
+              <EquipmentThumb eq={e} iconSize={24} />
             </span>
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="truncate text-base font-semibold">{e.name}</span>
@@ -207,8 +208,8 @@ function MobileList({ list }: { list: Equipment[] }) {
 
 function Schedule({ list }: { list: Equipment[] }) {
   const navigate = useNavigate()
-  const { data: rentals = [] } = useAllRentals()
   const days = nextDays(today(), 21)
+  const { data: schedule } = useSchedule(days[0].date, days.length)
   return (
     <>
       <div className="flex flex-wrap gap-3.5 text-[13px] text-n-400">
@@ -239,8 +240,8 @@ function Schedule({ list }: { list: Equipment[] }) {
                 <td className="sticky left-0 bg-surface pr-2.5 whitespace-nowrap">
                   <button onClick={() => navigate(`/equipment/${e.id}`)} className="cursor-pointer border-0 bg-transparent p-0 font-[inherit] text-ink hover:text-accent">{e.name}</button>
                 </td>
-                {days.map((d) => {
-                  const { state, booked } = dayState(e, rentals, d)
+                {days.map((d, i) => {
+                  const { state, booked } = dayState(e, schedule?.booked.get(e.id)?.[i] ?? 0, d)
                   return <td key={d.date} title={`${d.date} · 예약 ${booked}/${e.qty}`} className="h-[26px] rounded" style={{ background: DAY_BG[state] }} />
                 })}
               </tr>

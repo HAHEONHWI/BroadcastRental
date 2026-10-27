@@ -1,7 +1,7 @@
 import { ArrowLeft, CheckCircle, Heart, NotePencil, ShareNetwork, WarningCircle } from '@phosphor-icons/react'
 import { useNavigate, useParams } from 'react-router'
 import { today } from '../api/client'
-import { useAllRentals, useEquipment } from '../api/queries'
+import { useEquipment, useSchedule } from '../api/queries'
 import { useApp } from '../auth/AppContext'
 import { EquipmentThumb } from '../components/ui'
 import { EQUIPMENT_TAG, dot } from '../lib/format'
@@ -10,28 +10,28 @@ import { useIsMobile } from '../lib/useMediaQuery'
 import { useFavoriteToggle } from './EquipmentPage'
 
 export function EquipmentDetailPage() {
-  const { id = '' } = useParams()
+  const id = Number(useParams().id)
   const navigate = useNavigate()
   const isMobile = useIsMobile()
   const { user, openModal, showToast } = useApp()
   const fav = useFavoriteToggle()
   const { data: eq, isError } = useEquipment(id)
-  const { data: rentals = [] } = useAllRentals()
+  const days = nextDays(today(), 14)
+  const { data: schedule } = useSchedule(days[0].date, days.length, id)
 
-  if (isError) return <p className="text-n-500">장비를 찾을 수 없습니다.</p>
+  if (isError || !Number.isInteger(id)) return <p className="text-n-500">장비를 찾을 수 없습니다.</p>
   if (!eq) return null
 
-  const rented = rentals.filter((r) => r.equipmentId === eq.id && (r.status === '대여중' || r.status === '연체')).reduce((s, r) => s + r.qty, 0)
+  const booked = schedule?.booked.get(eq.id) ?? []
   const rentable = eq.status === '대여가능' && eq.avail > 0
   const on = fav.isFav(eq.id)
-  const days = nextDays(today(), 14)
   const info: [string, string][] = [
-    ['자산번호', eq.id],
+    ['자산번호', eq.assetNo],
     ['제조사', eq.maker],
     ['모델 · 사양', eq.model],
     ['분류', eq.category],
     ['보관장소', eq.location],
-    ['취득일', dot(eq.acquiredAt)],
+    ['취득일', eq.acquiredAt ? dot(eq.acquiredAt) : '-'],
   ]
   const rent = () => (user ? navigate(`/rent?add=${eq.id}`) : openModal('login'))
 
@@ -43,10 +43,10 @@ export function EquipmentDetailPage() {
       </button>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,340px),1fr))] items-start gap-5">
         <div className="flex flex-col gap-2.5">
-          <div className="grid aspect-[4/3] place-items-center rounded-[20px] bg-white text-n-600 shadow-[inset_0_0_0_1px_var(--color-neutral-800)]">
-            <EquipmentThumb eq={eq} imgWidth="70%" iconSize={96} />
+          <div className="grid aspect-[4/3] place-items-center overflow-hidden rounded-[20px] bg-white text-n-600 shadow-[inset_0_0_0_1px_var(--color-neutral-800)]">
+            <EquipmentThumb eq={eq} iconSize={96} />
           </div>
-          <span className="text-xs text-n-500">장비 사진 · {eq.id}</span>
+          <span className="text-xs text-n-500">장비 사진 · {eq.assetNo}</span>
         </div>
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
@@ -54,11 +54,11 @@ export function EquipmentDetailPage() {
               <span className={EQUIPMENT_TAG[eq.status]}>{eq.status}</span>
               <span className="tag tag-neutral">{eq.category}</span>
             </div>
-            <h2 className="m-0 text-[clamp(26px,3.6vw,46px)] font-bold">{eq.name}</h2>
-            <span className="text-sm text-n-400">{eq.model} · {eq.id}</span>
+            <h2 className="m-0 text-[clamp(26px,2.88vw,37px)] font-bold">{eq.name}</h2>
+            <span className="text-sm text-n-400">{eq.model} · {eq.assetNo}</span>
           </div>
           <div className="grid grid-cols-3 gap-2">
-            {[['총 수량', eq.qty, 'var(--color-text)'], ['대여 가능', eq.avail, 'var(--color-accent)'], ['대여중', rented, 'var(--color-text)']].map(([k, v, c]) => (
+            {[['총 수량', eq.qty, 'var(--color-text)'], ['대여 가능', eq.avail, 'var(--color-accent)'], ['대여중', eq.rented, 'var(--color-text)']].map(([k, v, c]) => (
               <div key={k as string} className="rounded-2xl bg-surface p-3">
                 <div className="text-xs text-n-500">{k}</div>
                 <div className="text-[22px] font-medium" style={{ color: c as string }}>{v}</div>
@@ -96,7 +96,7 @@ export function EquipmentDetailPage() {
       </div>
       <section className="flex flex-col gap-2.5 rounded-2xl bg-surface p-[18px]">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h4 className="m-0 text-[clamp(18px,1.7vw,22px)] font-bold">대여 가능 일정</h4>
+          <h4 className="m-0 text-[clamp(18px,1.36vw,18px)] font-bold">대여 가능 일정</h4>
           <div className="flex flex-wrap gap-3 text-xs text-n-400">
             {LEGEND.map(([k, label]) => (
               <span key={k} className="flex items-center gap-[5px]">
@@ -107,14 +107,14 @@ export function EquipmentDetailPage() {
           </div>
         </div>
         <div className="grid grid-cols-7 gap-1">
-          {days.map((d) => {
-            const { state, booked } = dayState(eq, rentals, d)
+          {days.map((d, i) => {
+            const { state, booked: count } = dayState(eq, booked[i] ?? 0, d)
             const full = state === 'full'
             return (
-              <div key={d.date} title={`${d.date} · 예약 ${booked}/${eq.qty}`} className="flex min-h-[54px] flex-col gap-0.5 rounded-md px-1.5 py-2" style={{ background: DAY_BG[state], color: full ? '#fff' : undefined }}>
+              <div key={d.date} title={`${d.date} · 예약 ${count}/${eq.qty}`} className="flex min-h-[54px] flex-col gap-0.5 rounded-md px-1.5 py-2" style={{ background: DAY_BG[state], color: full ? '#fff' : undefined }}>
                 <span className="text-xs" style={{ color: full ? '#fff' : d.weekend ? 'var(--color-neutral-600)' : 'var(--color-neutral-500)' }}>{d.dow}</span>
                 <span className="text-base">{d.d}</span>
-                {booked > 0 && <span className="text-[11px]">{booked}/{eq.qty}대</span>}
+                {count > 0 && <span className="text-[11px]">{count}/{eq.qty}대</span>}
               </div>
             )
           })}

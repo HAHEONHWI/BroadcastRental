@@ -17,6 +17,21 @@ spring:
         default_batch_fetch_size: 100
   flyway:
     locations: classpath:db/migration
+  mail:
+    # 비어 있으면 메일 알림을 보내지 않는다
+    host: ${SMTP_HOST:}
+    port: ${SMTP_PORT:587}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${SMTP_AUTH:true}
+      mail.smtp.starttls.enable: ${SMTP_STARTTLS:true}
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
   session:
     timeout: 8h
     jdbc:
@@ -37,6 +52,22 @@ springdoc:
     path: /api/swagger-ui
 
 app:
+  # 장비 사진 등 업로드 파일 위치 (storage.type 이 local 일 때, Docker 에서는 /app/uploads 볼륨)
+  upload-dir: ${UPLOAD_DIR:uploads}
+  storage:
+    # local: 서버 디스크, s3: S3 호환 저장소(AWS S3, MinIO)
+    type: ${STORAGE_TYPE:local}
+    s3:
+      endpoint: ${S3_ENDPOINT:}       # MinIO 면 http://minio:9000, AWS S3 면 비움
+      region: ${S3_REGION:ap-northeast-2}
+      bucket: ${S3_BUCKET:rental}
+      access-key: ${S3_ACCESS_KEY:}   # 비우면 AWS 기본 인증(IAM 역할 등)
+      secret-key: ${S3_SECRET_KEY:}
+  notify:
+    # 비어 있으면 알림은 로그로만 남긴다
+    discord-webhook-url: ${DISCORD_WEBHOOK_URL:}
+    # 메일 보내는 사람 주소 (SMTP_HOST 가 있을 때)
+    mail-from: ${MAIL_FROM:no-reply@dgsw.hs.kr}
   initial-admin:
     login-id: ${ADMIN_LOGIN_ID:}
     password: ${ADMIN_PASSWORD:}
@@ -49,6 +80,9 @@ spring:
       on-profile: local
   jpa:
     show-sql: false
+  flyway:
+    # 로컬에서만 데모 장비·공지·예약 데이터를 넣는다
+    locations: classpath:db/migration,classpath:db/seed-local
 
 app:
   initial-admin:

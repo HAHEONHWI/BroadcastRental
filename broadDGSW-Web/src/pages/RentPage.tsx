@@ -17,12 +17,12 @@ const RENT_TYPES: Record<RentType, { label: string; desc: string; max: number; s
 const STEPS = ['장비 선택', '신청서 작성', '신청서 확인', '완료']
 
 interface CartItem {
-  id: string
+  id: number
   qty: number
 }
 
 export function RentPage() {
-  const { user, openModal } = useApp()
+  const { user, ready, openModal } = useApp()
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const { data: equipment = [] } = useEquipmentList()
@@ -39,7 +39,7 @@ export function RentPage() {
 
   // 장비 상세에서 "이 장비 대여신청"으로 들어오면 장바구니에 담아 둔다
   useEffect(() => {
-    const add = params.get('add')
+    const add = Number(params.get('add'))
     if (!add || !equipment.length) return
     const eq = equipment.find((e) => e.id === add)
     if (eq && eq.avail > 0) setCart((c) => (c.some((x) => x.id === add) ? c : [...c, { id: add, qty: 1 }]))
@@ -47,6 +47,7 @@ export function RentPage() {
     setParams(params, { replace: true })
   }, [params, setParams, equipment])
 
+  if (!ready) return null
   if (!user) {
     return (
       <>
@@ -72,8 +73,8 @@ export function RentPage() {
     const start = addDays(T, RENT_TYPES[t].startOffset)
     setForm((f) => ({ ...f, start, end: addDays(start, Math.min(2, RENT_TYPES[t].max - 1)) }))
   }
-  const toggle = (id: string) => setCart((c) => (c.some((x) => x.id === id) ? c.filter((x) => x.id !== id) : [...c, { id, qty: 1 }]))
-  const changeQty = (id: string, delta: number, max: number) =>
+  const toggle = (id: number) => setCart((c) => (c.some((x) => x.id === id) ? c.filter((x) => x.id !== id) : [...c, { id, qty: 1 }]))
+  const changeQty = (id: number, delta: number, max: number) =>
     setCart((c) => c.map((x) => (x.id === id ? { ...x, qty: Math.min(max, Math.max(1, x.qty + delta)) } : x)))
   const set = (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm({ ...form, [key]: e.target.value })
 
@@ -125,7 +126,7 @@ export function RentPage() {
 
   const summary: [string, string][] = [
     ['신청자', `${user.name} (${user.loginId})`],
-    ['소속', `${user.dept}${user.position ? ` · ${user.position}` : ''}`],
+    ['소속', `${user.departmentName ?? '-'}${user.position ? ` · ${user.position}` : ''}`],
     ['대여 구분', RT.label],
     ['장비 · 수량', cartV.map((c) => `${c.eq.name} ×${c.qty}`).join(', ')],
     ['대여 기간', `${dot(form.start)} – ${dot(form.end)} (${days}일)`],
@@ -149,7 +150,7 @@ export function RentPage() {
                   <t.icon size={22} />
                 </span>
                 <span className="flex flex-1 flex-col gap-1">
-                  <span className="text-[clamp(18px,1.6vw,21px)] font-bold tracking-[-0.02em]">{t.label}</span>
+                  <span className="text-[clamp(17px,1.28vw,17px)] font-bold tracking-[-0.02em]">{t.label}</span>
                   <span className="text-sm text-n-400">{t.desc}</span>
                 </span>
                 {on ? <RadioButton size={22} weight="fill" color={t.color} /> : <Circle size={22} color="var(--color-neutral-600)" />}
@@ -169,7 +170,7 @@ export function RentPage() {
                 {state === 'done' ? <Check /> : n}
               </span>
               <span className="text-sm" style={{ color: state === 'todo' ? 'var(--color-neutral-500)' : 'var(--color-text)' }}>{label}</span>
-              {n < STEPS.length && <span className="h-px w-[clamp(12px,3vw,40px)] bg-n-700" />}
+              {n < STEPS.length && <span className="h-px w-[clamp(12px,2.4vw,32px)] bg-n-700" />}
             </li>
           )
         })}
@@ -201,9 +202,9 @@ export function RentPage() {
               )
             })}
           </section>
-          <aside className="sticky top-[96px] flex flex-col gap-2.5 rounded-2xl bg-surface p-4 shadow-[0_0_0_1px_#eceef2] max-[899px]:static">
+          <aside className="sticky top-[86px] flex flex-col gap-2.5 rounded-2xl bg-surface p-4 shadow-[0_0_0_1px_#eceef2] max-[899px]:static">
             <div className="flex items-center justify-between">
-              <h4 className="m-0 text-[clamp(18px,1.7vw,22px)] font-bold">선택한 장비</h4>
+              <h4 className="m-0 text-[clamp(18px,1.36vw,18px)] font-bold">선택한 장비</h4>
               <span className="text-[13px] text-n-500">{cart.length}종 · {cartQty}대</span>
             </div>
             {cartV.map((c) => (
@@ -230,11 +231,11 @@ export function RentPage() {
       )}
 
       {step === 2 && (
-        <section className="flex max-w-[880px] flex-col gap-4 rounded-2xl bg-surface p-[clamp(16px,2.4vw,24px)]">
-          <h4 className="m-0 text-[clamp(20px,2vw,24px)] font-bold">대여신청서 작성</h4>
+        <section className="flex max-w-[880px] flex-col gap-4 rounded-2xl bg-surface p-[clamp(16px,1.92vw,19px)]">
+          <h4 className="m-0 text-[clamp(19px,1.6vw,19px)] font-bold">대여신청서 작성</h4>
           <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-3">
             <div className="field"><label>신청자</label><input className="input" value={`${user.name} (${user.loginId})`} readOnly /></div>
-            <div className="field"><label>소속</label><input className="input" value={user.dept} readOnly /></div>
+            <div className="field"><label>소속</label><input className="input" value={user.departmentName ?? '-'} readOnly /></div>
           </div>
           <div className="field">
             <label>장비 · 수량</label>
@@ -266,7 +267,7 @@ export function RentPage() {
       )}
 
       {step === 3 && (
-        <section className="flex max-w-[880px] flex-col gap-[18px] rounded-2xl bg-surface p-[clamp(16px,2.6vw,28px)] shadow-[0_0_0_1px_#eceef2]">
+        <section className="flex max-w-[880px] flex-col gap-[18px] rounded-2xl bg-surface p-[clamp(16px,2.08vw,22px)] shadow-[0_0_0_1px_#eceef2]">
           <div className="flex flex-col gap-1">
             <span className="text-xs tracking-[0.06em]" style={{ color: RT.color }}>{type === '긴급' ? '긴급대여 · 사용 후 승인' : '대여 신청 · 관리자 승인 필요'}</span>
             <h3 className="m-0 text-[22px]">장비 대여 신청서</h3>
@@ -298,14 +299,14 @@ export function RentPage() {
       )}
 
       {step === 4 && done && (
-        <section className="flex max-w-[640px] flex-col gap-3.5 rounded-[10px] p-[clamp(20px,3vw,32px)]" style={{ background: 'linear-gradient(140deg,var(--color-accent-900),var(--color-surface) 65%)' }}>
+        <section className="flex max-w-[640px] flex-col gap-3.5 rounded-[10px] p-[clamp(20px,2.4vw,26px)]" style={{ background: 'linear-gradient(140deg,var(--color-accent-900),var(--color-surface) 65%)' }}>
           <span className="grid h-11 w-11 place-items-center rounded-full border border-solid border-accent text-accent"><CheckCircle size={22} /></span>
           <h3 className="m-0 text-2xl">{done.urgent ? '긴급대여가 접수되었습니다' : '대여신청이 접수되었습니다'}</h3>
           <p className="m-0 text-[15px] text-n-300">
             {done.urgent ? '방송실에서 바로 장비를 수령할 수 있습니다. 관리자 승인은 사용 후에 진행됩니다.' : '관리자가 승인하면 알림을 보내 드립니다. 승인 후 방송실에서 장비를 수령하세요.'}
           </p>
           <div className="flex flex-col text-[15px]">
-            <div className="grid grid-cols-[96px_1fr] py-2"><span className="text-sm text-n-500">신청번호</span><span>{done.id}</span></div>
+            <div className="grid grid-cols-[96px_1fr] py-2"><span className="text-sm text-n-500">신청번호</span><span>{done.no}</span></div>
             <div className="grid grid-cols-[96px_1fr] py-2"><span className="text-sm text-n-500">대여 기간</span><span>{shortDot(done.start)} – {shortDot(done.end)}</span></div>
             <div className="grid grid-cols-[96px_1fr] py-2"><span className="text-sm text-n-500">상태</span><span>{done.status}</span></div>
           </div>

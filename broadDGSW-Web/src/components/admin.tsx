@@ -4,7 +4,8 @@ import { useApp } from '../auth/AppContext'
 
 /** 관리자가 아니면 홈으로 보낸다. 실제 권한 검사는 백엔드가 한다. */
 export function AdminOnly({ children }: { children: ReactNode }) {
-  const { user } = useApp()
+  const { user, ready } = useApp()
+  if (!ready) return null
   if (user?.role !== 'ADMIN') return <Navigate to="/" replace />
   return <>{children}</>
 }
@@ -12,7 +13,7 @@ export function AdminOnly({ children }: { children: ReactNode }) {
 export function Panel({ title, children, className = '' }: { title?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <section className={`flex min-w-0 flex-col gap-2 rounded-2xl bg-surface p-[18px] ${className}`}>
-      {title && <h4 className="m-0 text-[clamp(18px,1.7vw,22px)] font-bold">{title}</h4>}
+      {title && <h4 className="m-0 text-[clamp(18px,1.36vw,18px)] font-bold">{title}</h4>}
       {children}
     </section>
   )

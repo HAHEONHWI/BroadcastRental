@@ -9,6 +9,10 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
+import java.util.ArrayList;
+import java.util.List;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -32,6 +36,10 @@ public class Department extends BaseTimeEntity {
 
 	@Column(nullable = false)
 	private int sortOrder;
+
+	@OneToMany(mappedBy = "parent")
+	@OrderBy("sortOrder, id")
+	private List<Department> children = new ArrayList<>();
 
 	/** 화면 표시용 이름. 예: "방송부 2학년부" */
 	public String fullName() {

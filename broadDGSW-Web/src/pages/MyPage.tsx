@@ -14,13 +14,13 @@ const FILTERS: ('전체' | RentalStatus)[] = ['전체', '결재중', '승인', '
 
 function Info() {
   const { user, logout } = useApp()
-  const { data: rentals = [] } = useMyRentals()
+  const { data: rentals = [] } = useMyRentals(true)
   const navigate = useNavigate()
   if (!user) return null
   const fields: [string, string][] = [
     ['이름', user.name],
     ['아이디', user.loginId],
-    ['소속', user.dept],
+    ['소속', user.departmentName ?? '-'],
     ['세부 직위', user.position ?? '-'],
   ]
   return (
@@ -29,7 +29,7 @@ function Info() {
         <span className="grid h-16 w-16 place-items-center rounded-full bg-accent-800 text-[22px] text-[var(--color-accent-200)]">{user.name.slice(0, 1)}</span>
         <div className="flex flex-col gap-0.5">
           <span className="text-xl font-medium">{user.name}</span>
-          <span className="text-sm text-n-300">{user.dept}{user.position ? ` · ${user.position}` : ''}</span>
+          <span className="text-sm text-n-300">{user.departmentName ?? '-'}{user.position ? ` · ${user.position}` : ''}</span>
         </div>
         <span className="tag tag-outline self-start">{user.role === 'ADMIN' ? '관리자' : '유저'}</span>
         <div className="grid grid-cols-3 gap-2 pt-1.5">
@@ -45,7 +45,7 @@ function Info() {
           ))}
         </div>
         <span className="text-[13px] text-n-500">소속과 직위를 바꾸려면 관리자에게 요청하세요.</span>
-        <button className="btn btn-secondary self-start" onClick={() => { logout(); navigate('/') }}>
+        <button className="btn btn-secondary self-start" onClick={() => { void logout(); navigate('/') }}>
           <SignOut />
           로그아웃
         </button>
@@ -57,8 +57,7 @@ function Info() {
 function Rentals() {
   const [params, setParams] = useSearchParams()
   const filter = (params.get('status') ?? '전체') as (typeof FILTERS)[number]
-  const { data: rentals = [] } = useMyRentals()
-  const { data: equipment = [] } = useEquipmentList()
+  const { data: rentals = [] } = useMyRentals(true)
   const { cancel, requestReturn } = useRentalMutations()
   const { showToast } = useApp()
   const T = today()
@@ -89,7 +88,6 @@ function Rentals() {
       <Chips items={FILTERS.map((f) => [f, f, f === '전체' ? rentals.length : rentals.filter((r) => r.status === f).length])} value={filter} onChange={setFilter} />
       <div className="flex flex-col gap-2">
         {rows.map((r) => {
-          const eq = equipment.find((e) => e.id === r.equipmentId)
           const d = isActive(r.status) ? dday(r.end, T) : null
           const act =
             r.status === '결재중'
@@ -100,14 +98,14 @@ function Rentals() {
           return (
             <div key={r.id} className="flex flex-wrap items-center gap-3 rounded-2xl bg-surface px-3.5 py-3">
               <span className="grid h-10 w-10 flex-none place-items-center rounded-[10px] bg-n-900 text-n-400">
-                <CategoryIcon category={eq?.category ?? ''} size={19} />
+                <CategoryIcon category={r.category} size={19} />
               </span>
               <div className="flex min-w-0 flex-[1_1_200px] flex-col gap-0.5">
                 <span className="flex flex-wrap items-center gap-2 text-[15px]">
                   {r.equipmentName} <span className="text-n-500">×{r.qty}</span>
                   {r.urgent && <span className="tag tag-danger">긴급</span>}
                 </span>
-                <span className="text-[13px] text-n-500">{r.id} · {period(r.start, r.end)}</span>
+                <span className="text-[13px] text-n-500">{r.no} · {period(r.start, r.end)}</span>
               </div>
               {d && <span className="min-w-[52px] text-sm" style={{ color: d.color }}>{d.label}</span>}
               <span className={RENTAL_TAG[r.status]}>{r.status}</span>
@@ -123,7 +121,7 @@ function Rentals() {
 
 function Favorites() {
   const navigate = useNavigate()
-  const { data: favs = [] } = useFavorites()
+  const { data: favs = [] } = useFavorites(true)
   const { data: equipment = [] } = useEquipmentList()
   const fav = useFavoriteToggle()
   const list = equipment.filter((e) => favs.includes(e.id))
@@ -132,7 +130,7 @@ function Favorites() {
     <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,220px),1fr))] gap-3">
       {list.map((e) => (
         <div key={e.id} className="flex flex-col gap-1 rounded-2xl bg-card p-3 hover:shadow-md">
-          <button onClick={() => navigate(`/equipment/${e.id}`)} aria-label={`${e.name} 상세 보기`} className="grid aspect-[1.3/1] cursor-pointer place-items-center rounded-[10px] border-0 bg-white p-0 text-n-600 hover:text-accent">
+          <button onClick={() => navigate(`/equipment/${e.id}`)} aria-label={`${e.name} 상세 보기`} className="grid aspect-[1.3/1] cursor-pointer place-items-center overflow-hidden rounded-[10px] border-0 bg-white p-0 text-n-600 hover:text-accent">
             <EquipmentThumb eq={e} />
           </button>
           <div className="flex flex-col gap-1.5 px-1 pt-2.5 pb-0.5">
@@ -140,7 +138,7 @@ function Favorites() {
               <span className={EQUIPMENT_TAG[e.status]}>{e.status}</span>
               <button className="btn btn-ghost px-1 py-0.5 text-danger" onClick={() => fav.toggle(e.id)} aria-label="관심 해제"><Heart size={16} weight="fill" /></button>
             </div>
-            <span className="text-[clamp(18px,1.6vw,21px)] font-bold tracking-[-0.02em]">{e.name}</span>
+            <span className="text-[clamp(17px,1.28vw,17px)] font-bold tracking-[-0.02em]">{e.name}</span>
             <span className="text-[13px] text-n-500">가능 {e.avail} / {e.qty} · {e.location}</span>
             <button className="btn btn-primary mt-1" disabled={e.status !== '대여가능' || e.avail === 0} onClick={() => navigate(`/rent?add=${e.id}`)}>대여신청</button>
           </div>
@@ -151,9 +149,10 @@ function Favorites() {
 }
 
 export function MyPage() {
-  const { user, openModal } = useApp()
+  const { user, ready, openModal } = useApp()
   const [params, setParams] = useSearchParams()
   const tab = (params.get('tab') as Tab) ?? 'info'
+  if (!ready) return null
   if (!user) {
     return (
       <>

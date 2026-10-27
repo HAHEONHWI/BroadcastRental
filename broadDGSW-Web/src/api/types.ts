@@ -1,4 +1,9 @@
-// 화면에서 쓰는 타입. 백엔드 Swagger 명세가 나오면 openapi-typescript 생성 타입으로 바꾼다.
+import type { components } from './schema'
+
+/** 백엔드 명세에서 생성한 타입 (npm run gen:api) */
+type Schemas = components['schemas']
+
+// 화면에서 쓰는 타입. 상태는 화면 문구(한글)로 바꿔 쓰고, 나머지는 생성 타입을 그대로 쓴다.
 
 export type Role = 'USER' | 'ADMIN'
 
@@ -15,66 +20,99 @@ export type RentalStatus =
   | '취소'
   | '반려'
 
+/** 장비 한 건. GET /api/equipments 응답을 화면 상태(한글)로 바꾼 것 */
 export interface Equipment {
-  id: string // 자산번호
+  id: number
+  assetNo: string
   name: string
   model: string
   maker: string
   category: string
+  categoryId: number
   location: string
+  locationId: number
+  /** 보유 수량(분실 제외) */
   qty: number
+  /** 지금 빌릴 수 있는 수량 */
   avail: number
+  /** 지금 대여·예약된 수량 */
+  rented: number
   status: EquipmentStatus
+  /** 취득일 (없으면 빈 문자열) */
   acquiredAt: string
-  hasImage?: boolean
+  imageUrl?: string
 }
 
+/** 장비 등록·수정 폼. id 가 없으면 등록 */
+export type EquipmentDraft = Schemas['EquipmentSaveRequest'] & { id?: number }
+
+/** 날짜별 예약 수량. booked[equipmentId][i] 는 from + i 일에 예약된 수량 */
+export interface Schedule {
+  from: string
+  booked: Map<number, number[]>
+}
+
+export type HomeSummary = Schemas['HomeSummaryResponse']
+
+/** 대여 한 건 (GET /api/reservations/me, /api/home/rentals). 여러 장비면 equipmentName 은 "A 외 1종" */
 export interface Rental {
-  id: string
+  id: number
+  /** 대여 번호 R-2610-001 (홈 대여 현황에서는 빈 문자열) */
+  no: string
+  /** 첫 장비 */
+  equipmentId: number
+  equipmentName: string
+  category: string
+  qty: number
+  start: string
+  end: string
+  status: RentalStatus
+  urgent: boolean
+}
+
+/** 관리자 대여 화면의 한 건 (GET /api/admin/reservations) */
+export interface AdminReservation {
+  id: number
+  no: string
   user: string
+  loginId: string
   dept: string
-  equipmentId: string
   equipmentName: string
   qty: number
   start: string
   end: string
   status: RentalStatus
-  urgent?: boolean
-  mine?: boolean
+  urgent: boolean
+  /** 긴급대여인데 아직 관리자가 처리하지 않음 */
+  needsPostApproval: boolean
 }
 
+export type ReservationAction = 'approve' | 'reject' | 'checkout' | 'return' | 'cancel'
+
 export interface Notice {
+  id: number
   tag: string
   title: string
   date: string
   body: string
 }
 
-export interface Category {
-  name: string
-  icon: string
-}
+export type Category = Schemas['CategoryResponse']
+export type Location = Schemas['LocationResponse']
 
 /** 부서 트리. 하위 부서가 있는 부서는 하위 부서와 세부 직위를 고른다. */
-export interface Department {
-  id: string
-  name: string
-  children?: Department[]
-}
+export type Department = Schemas['DepartmentResponse']
+/** 관리자 부서 트리 (소속 인원 포함) */
+export type AdminDepartment = Schemas['AdminDepartmentResponse']
 
-export interface User {
-  loginId: string
-  name: string
-  role: Role
-  dept: string
-  position?: string
-}
+/** 로그인한 사용자 (GET /api/me). departmentName 은 "방송부 2학년부" 같은 전체 이름 */
+export type User = Schemas['MeResponse']
 
 export type RentType = '일반' | '긴급'
 
 export interface RentRequest {
   type: RentType
-  items: { equipmentId: string; qty: number }[]
+  items: { equipmentId: number; qty: number }[]
   start: string
   end: string
   purpose: string
@@ -82,69 +120,14 @@ export interface RentRequest {
   note?: string
 }
 
-export interface Location {
-  name: string
-  building: string
-  manager: string
-}
+export type SignupRequest = Schemas['SignupRequest']
 
-export type UserStatus = 'PENDING' | 'ACTIVE' | 'REJECTED'
+/** 관리자 화면의 사용자 행. createdAt 이 가입 신청일 */
+export type AdminUser = Schemas['AdminUserResponse']
 
-export interface Member {
-  loginId: string
-  name: string
-  dept: string
-  position?: string
-  role: Role
-  status: UserStatus
-  active: boolean
-  lastLogin: string
-  signedUpAt: string
-}
-
-export interface Inspection {
-  id: string
-  equipment: string
-  type: '정기점검' | '수시점검'
-  date: string
-  result: '정상' | '이상' | '수리필요'
-  by: string
-  memo: string
-}
-
-export type RepairStage = '접수' | '진행중' | '완료'
-
-export interface Repair {
-  id: string
-  equipmentId: string
-  equipment: string
-  issue: string
-  vendor: string
-  date: string
-  due: string
-  stage: RepairStage
-}
-
-export interface Disposal {
-  equipmentId: string
-  reason: string
-  date: string
-  state: '검토중' | '폐기완료'
-}
-
-export interface AuditLog {
-  at: string
-  user: string
-  type: string
-  message: string
-  ip: string
-}
-
-export interface SignupRequest {
-  name: string
-  loginId: string
-  email?: string
-  password: string
-  departmentId: string
-  position?: string
-}
+export type Unit = Schemas['UnitResponse']
+export type Inspection = Schemas['InspectionResponse']
+export type Repair = Schemas['RepairResponse']
+export type Disposal = Schemas['DisposalResponse']
+export type AuditLog = Schemas['AuditLogResponse']
+export type NotificationSettings = Schemas['NotificationSettings']
