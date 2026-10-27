@@ -2,9 +2,8 @@ import { Warning } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { adminApi, today } from '../../api/client'
-import { useAdminAction } from '../../api/adminQueries'
-import { useAllRentals } from '../../api/queries'
-import type { Rental, RentalStatus } from '../../api/types'
+import { useAdminAction, useAdminRentals } from '../../api/adminQueries'
+import type { AdminRental as Rental, RentalStatus } from '../../api/types'
 import { useApp } from '../../auth/AppContext'
 import { AdminOnly, ConfirmDialog, TableBox } from '../../components/admin'
 import { Empty, PageHeader, Tabs } from '../../components/ui'
@@ -26,7 +25,7 @@ const count = (rows: Rental[], s: RentalStatus) => rows.filter((r) => r.status =
 export function AdminRentalsPage() {
   const [params, setParams] = useSearchParams()
   const tab = (params.get('tab') as Tab) ?? 'approve'
-  const { data: rentals = [] } = useAllRentals()
+  const { data: rentals = [] } = useAdminRentals()
   const { showToast } = useApp()
   const [confirm, setConfirm] = useState<{ message: string; run: () => void } | null>(null)
   const act = useAdminAction(adminApi.transitionRental, ({ id, action }) => {

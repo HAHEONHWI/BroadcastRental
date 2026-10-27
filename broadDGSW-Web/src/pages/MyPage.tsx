@@ -14,7 +14,7 @@ const FILTERS: ('전체' | RentalStatus)[] = ['전체', '결재중', '승인', '
 
 function Info() {
   const { user, logout } = useApp()
-  const { data: rentals = [] } = useMyRentals()
+  const { data: rentals = [] } = useMyRentals(true)
   const navigate = useNavigate()
   if (!user) return null
   const fields: [string, string][] = [
@@ -57,8 +57,7 @@ function Info() {
 function Rentals() {
   const [params, setParams] = useSearchParams()
   const filter = (params.get('status') ?? '전체') as (typeof FILTERS)[number]
-  const { data: rentals = [] } = useMyRentals()
-  const { data: equipment = [] } = useEquipmentList()
+  const { data: rentals = [] } = useMyRentals(true)
   const { cancel, requestReturn } = useRentalMutations()
   const { showToast } = useApp()
   const T = today()
@@ -89,7 +88,6 @@ function Rentals() {
       <Chips items={FILTERS.map((f) => [f, f, f === '전체' ? rentals.length : rentals.filter((r) => r.status === f).length])} value={filter} onChange={setFilter} />
       <div className="flex flex-col gap-2">
         {rows.map((r) => {
-          const eq = equipment.find((e) => e.assetNo === r.equipmentId)
           const d = isActive(r.status) ? dday(r.end, T) : null
           const act =
             r.status === '결재중'
@@ -100,14 +98,14 @@ function Rentals() {
           return (
             <div key={r.id} className="flex flex-wrap items-center gap-3 rounded-2xl bg-surface px-3.5 py-3">
               <span className="grid h-10 w-10 flex-none place-items-center rounded-[10px] bg-n-900 text-n-400">
-                <CategoryIcon category={eq?.category ?? ''} size={19} />
+                <CategoryIcon category={r.category} size={19} />
               </span>
               <div className="flex min-w-0 flex-[1_1_200px] flex-col gap-0.5">
                 <span className="flex flex-wrap items-center gap-2 text-[15px]">
                   {r.equipmentName} <span className="text-n-500">×{r.qty}</span>
                   {r.urgent && <span className="tag tag-danger">긴급</span>}
                 </span>
-                <span className="text-[13px] text-n-500">{r.id} · {period(r.start, r.end)}</span>
+                <span className="text-[13px] text-n-500">{r.no} · {period(r.start, r.end)}</span>
               </div>
               {d && <span className="min-w-[52px] text-sm" style={{ color: d.color }}>{d.label}</span>}
               <span className={RENTAL_TAG[r.status]}>{r.status}</span>

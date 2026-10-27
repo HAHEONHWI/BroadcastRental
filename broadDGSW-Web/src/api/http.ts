@@ -34,12 +34,20 @@ export const setUnauthorizedHandler = (fn: () => void) => {
   onUnauthorized = fn
 }
 
+// 로그인·로그아웃할 때마다 바뀌는 번호. 이전 로그인 상태에서 보낸 요청의 401은 세션 만료로 보지 않는다
+let authEpoch = 0
+const sentEpoch = new WeakMap<Request, number>()
+export const bumpAuthEpoch = () => {
+  authEpoch++
+}
+
 const SAFE = ['GET', 'HEAD', 'OPTIONS']
 // 401이 정상 응답인 요청: 로그인 여부 확인, 로그인 실패
 const AUTH_PROBES = ['/api/me', '/api/auth/login']
 
 const middleware: Middleware = {
   async onRequest({ request }) {
+    sentEpoch.set(request, authEpoch)
     if (SAFE.includes(request.method)) return request
     // 첫 화면에서 아직 쿠키를 못 받았으면 GET 하나로 받아 온다
     if (!readCookie('XSRF-TOKEN')) await fetch('/api/departments')
@@ -48,7 +56,8 @@ const middleware: Middleware = {
     return request
   },
   onResponse({ request, response }) {
-    if (response.status === 401 && !AUTH_PROBES.includes(new URL(request.url).pathname)) onUnauthorized()
+    const current = sentEpoch.get(request) === authEpoch
+    if (response.status === 401 && current && !AUTH_PROBES.includes(new URL(request.url).pathname)) onUnauthorized()
     return response
   },
 }

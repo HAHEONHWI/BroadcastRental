@@ -1,7 +1,7 @@
 import { CaretRight, CheckCircle, Clock, MagnifyingGlass, MegaphoneSimple, Stack, Wrench, type Icon } from '@phosphor-icons/react'
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { useAllRentals, useEquipmentList, useHomeSummary, useNotices } from '../api/queries'
+import { useEquipmentList, useHomeRentals, useHomeSummary, useMyRentals, useNotices } from '../api/queries'
 import { useApp } from '../auth/AppContext'
 import { EquipmentThumb } from '../components/ui'
 import { RENTAL_DOT, fullPeriod, isActive } from '../lib/format'
@@ -87,9 +87,10 @@ function SearchBar() {
 function RentalCards() {
   const { user } = useApp()
   const navigate = useNavigate()
-  const { data: rentals = [] } = useAllRentals()
+  const { data: mine = [] } = useMyRentals(!!user)
+  const { data: ongoing = [] } = useHomeRentals(!user)
   const { data: equipment = [] } = useEquipmentList()
-  const rows = rentals.filter((r) => isActive(r.status) && (user ? r.mine : true)).slice(0, 4)
+  const rows = (user ? mine.filter((r) => isActive(r.status)) : ongoing).slice(0, 4)
   return (
     <section className="flex flex-col gap-[clamp(16px,2vw,24px)]">
       <div className="flex items-center justify-between gap-3">
@@ -101,9 +102,9 @@ function RentalCards() {
       </div>
       <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,250px),1fr))] gap-[clamp(12px,2.2vw,32px)] max-[899px]:grid-cols-2">
         {rows.map((r) => {
-          const eq = equipment.find((e) => e.assetNo === r.equipmentId)
+          const eq = equipment.find((e) => e.id === r.equipmentId)
           return (
-            <button key={r.id} onClick={() => navigate(eq ? `/equipment/${eq.id}` : '/equipment')} className="flex cursor-pointer flex-col gap-1.5 rounded-[14px] border-0 bg-card p-[clamp(12px,1.4vw,20px)] pb-[18px] text-left font-[inherit] text-ink hover:shadow-md">
+            <button key={r.id} onClick={() => navigate(`/equipment/${r.equipmentId}`)} className="flex cursor-pointer flex-col gap-1.5 rounded-[14px] border-0 bg-card p-[clamp(12px,1.4vw,20px)] pb-[18px] text-left font-[inherit] text-ink hover:shadow-md">
               <span className="flex items-center gap-2 self-end px-[clamp(4px,1vw,14px)] pb-2 text-[clamp(13px,1.4vw,19px)] font-medium" style={{ color: RENTAL_DOT[r.status] ?? 'var(--color-neutral-500)' }}>
                 <span className="h-[11px] w-[11px] rounded-full bg-current" />
                 {r.status}

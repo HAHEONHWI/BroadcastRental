@@ -306,7 +306,7 @@ export function RentPage() {
             {done.urgent ? '방송실에서 바로 장비를 수령할 수 있습니다. 관리자 승인은 사용 후에 진행됩니다.' : '관리자가 승인하면 알림을 보내 드립니다. 승인 후 방송실에서 장비를 수령하세요.'}
           </p>
           <div className="flex flex-col text-[15px]">
-            <div className="grid grid-cols-[96px_1fr] py-2"><span className="text-sm text-n-500">신청번호</span><span>{done.id}</span></div>
+            <div className="grid grid-cols-[96px_1fr] py-2"><span className="text-sm text-n-500">신청번호</span><span>{done.no}</span></div>
             <div className="grid grid-cols-[96px_1fr] py-2"><span className="text-sm text-n-500">대여 기간</span><span>{shortDot(done.start)} – {shortDot(done.end)}</span></div>
             <div className="grid grid-cols-[96px_1fr] py-2"><span className="text-sm text-n-500">상태</span><span>{done.status}</span></div>
           </div>

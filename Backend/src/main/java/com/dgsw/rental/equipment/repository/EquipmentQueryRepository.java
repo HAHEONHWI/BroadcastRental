@@ -20,7 +20,7 @@ import org.springframework.stereotype.Repository;
 @RequiredArgsConstructor
 public class EquipmentQueryRepository {
 
-	/** busy: 조회 기간과 겹치는 활성 예약 항목이 있거나, 연체라 반납 예정일이 지나도 아직 돌아오지 않은 유닛 */
+	/** busy: 조회 기간에 묶여 있는 유닛 (UnitHolds.IN_PERIOD) */
 	private static final String EQUIPMENT_SQL = """
 		SELECT e.id, e.asset_no, e.name, e.model, e.maker, e.acquired_on, e.status,
 		       c.id AS category_id, c.name AS category, c.icon AS category_icon,
@@ -35,8 +35,7 @@ public class EquipmentQueryRepository {
 		LEFT JOIN (
 		    SELECT DISTINCT i.unit_id
 		    FROM reservation_item i JOIN reservation r ON r.id = i.reservation_id
-		    WHERE i.active
-		      AND (tstzrange(i.start_at, i.end_at) && tstzrange(CAST(:from AS timestamptz), CAST(:to AS timestamptz)) OR r.status = 'OVERDUE')
+		    WHERE %s
 		) b ON b.unit_id = u.id
 		%s
 		GROUP BY e.id, c.id, l.id
@@ -46,8 +45,9 @@ public class EquipmentQueryRepository {
 	private static final String SCHEDULE_SQL = """
 		SELECT u.equipment_id, CAST(d.day AS date) AS day, count(DISTINCT i.unit_id) AS booked
 		FROM generate_series(CAST(:from AS date), CAST(:from AS date) + (CAST(:days AS int) - 1), interval '1 day') AS d (day)
-		JOIN reservation_item i ON i.active
-		 AND tstzrange(i.start_at, i.end_at) && tstzrange(d.day AT TIME ZONE CAST(:zone AS text), (d.day + interval '1 day') AT TIME ZONE CAST(:zone AS text))
+		JOIN reservation_item i
+		  ON tstzrange(i.start_at, i.end_at) && tstzrange(d.day AT TIME ZONE CAST(:zone AS text), (d.day + interval '1 day') AT TIME ZONE CAST(:zone AS text))
+		JOIN reservation r ON r.id = i.reservation_id AND %s
 		JOIN equipment_unit u ON u.id = i.unit_id
 		%s
 		GROUP BY u.equipment_id, d.day
@@ -58,11 +58,11 @@ public class EquipmentQueryRepository {
 
 	/** busy 는 [from, to) 와 겹치는 예약 기준 */
 	public List<EquipmentRow> findAll(OffsetDateTime from, OffsetDateTime to) {
-		return jdbc.query(EQUIPMENT_SQL.formatted(""), window(from, to), this::equipmentRow);
+		return jdbc.query(EQUIPMENT_SQL.formatted(UnitHolds.IN_PERIOD, ""), window(from, to), this::equipmentRow);
 	}
 
 	public Optional<EquipmentRow> findById(long id, OffsetDateTime from, OffsetDateTime to) {
-		return jdbc.query(EQUIPMENT_SQL.formatted("WHERE e.id = :id"), window(from, to).addValue("id", id), this::equipmentRow)
+		return jdbc.query(EQUIPMENT_SQL.formatted(UnitHolds.IN_PERIOD, "WHERE e.id = :id"), window(from, to).addValue("id", id), this::equipmentRow)
 			.stream().findFirst();
 	}
 
@@ -70,7 +70,7 @@ public class EquipmentQueryRepository {
 		return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM equipment WHERE id = :id)", Map.of("id", id), Boolean.class));
 	}
 
-	/** 날짜별로 예약(승인 이후)된 유닛 수. 예약이 없는 날은 결과에 없다 */
+	/** 날짜별로 예약(승인 대기 포함)된 유닛 수. 예약이 없는 날은 결과에 없다 */
 	public List<BookedDay> bookedPerDay(LocalDate from, int days, Long equipmentId) {
 		MapSqlParameterSource params = new MapSqlParameterSource()
 			.addValue("from", from).addValue("days", days).addValue("zone", AppTime.ZONE.getId());
@@ -79,7 +79,7 @@ public class EquipmentQueryRepository {
 			where = "WHERE u.equipment_id = :equipmentId";
 			params.addValue("equipmentId", equipmentId);
 		}
-		return jdbc.query(SCHEDULE_SQL.formatted(where), params,
+		return jdbc.query(SCHEDULE_SQL.formatted(UnitHolds.BOOKED, where), params,
 			(rs, i) -> new BookedDay(rs.getLong("equipment_id"), rs.getObject("day", LocalDate.class), rs.getInt("booked")));
 	}
 

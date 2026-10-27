@@ -1,4 +1,4 @@
-import type { AdminEquipment, Category, Department, Location, Rental } from '../api/types'
+import type { AdminEquipment, AdminRental, Category, Department, Location } from '../api/types'
 import macbook from '../assets/macbook.png'
 
 // 디자인 시안의 샘플 데이터. 백엔드 API가 붙으면 이 파일은 개발용 목 데이터로만 남긴다.
@@ -65,7 +65,8 @@ export const EQUIPMENT: AdminEquipment[] = [
 ]
 
 
-export const RENTALS: Rental[] = [
+/** 관리자 대여·통계 화면용. 사용자 화면은 실제 예약 API를 쓴다 */
+export const RENTALS: AdminRental[] = [
   { id: 'R-2609-027', user: '김지훈', dept: '방송부 2학년부', equipmentId: 'EQ-2025-0004', equipmentName: '시그마 18-35mm F1.8 Art', qty: 1, start: '2026-10-06', end: '2026-10-08', status: '결재중', mine: true },
   { id: 'R-2609-019', user: '김지훈', dept: '방송부 2학년부', equipmentId: 'EQ-2025-0011', equipmentName: '어퓨처 amaran 200x 조명', qty: 1, start: '2026-10-01', end: '2026-10-03', status: '승인', mine: true },
   { id: 'R-2609-014', user: '김지훈', dept: '방송부 2학년부', equipmentId: 'EQ-2025-0014', equipmentName: '맥북 에어 13 (편집용)', qty: 1, start: '2026-09-22', end: '2026-10-02', status: '대여중', mine: true },

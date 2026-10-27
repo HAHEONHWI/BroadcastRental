@@ -22,6 +22,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reservations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 대여 신청
+         * @description 일반대여는 승인 대기(REQUESTED), 긴급대여는 바로 승인(APPROVED). 빈 유닛이 모자라면 409 RESERVATION_CONFLICT
+         */
+        post: operations["create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reservations/{id}/return-request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 반납 신청
+         * @description 대여중(CHECKED_OUT)이나 연체(OVERDUE)일 때만. 아니면 409 INVALID_STATE
+         */
+        post: operations["requestReturn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/signup": {
         parameters: {
             query?: never;
@@ -122,6 +162,26 @@ export interface paths {
         patch: operations["approve"];
         trace?: never;
     };
+    "/api/reservations/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 내 대여 내역
+         * @description 최근 신청 순
+         */
+        get: operations["mine"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/notices": {
         parameters: {
             query?: never;
@@ -185,6 +245,26 @@ export interface paths {
         };
         /** 홈 장비 현황 */
         get: operations["summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/home/rentals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 홈 대여 현황
+         * @description 진행 중인 대여를 시작일 순으로. 로그인 없이 볼 수 있고 신청자 정보는 없다
+         */
+        get: operations["ongoing"];
         put?: never;
         post?: never;
         delete?: never;
@@ -327,10 +407,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reservations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * 신청 취소
+         * @description 승인 대기(REQUESTED)일 때만. 아니면 409 INVALID_STATE
+         */
+        delete: operations["cancel"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        ReservationItemRequest: {
+            /** Format: int64 */
+            equipmentId: number;
+            /** Format: int32 */
+            qty: number;
+        };
+        ReservationRequest: {
+            /** @enum {string} */
+            type: "NORMAL" | "URGENT";
+            items: components["schemas"]["ReservationItemRequest"][];
+            /** Format: date */
+            start: string;
+            /** Format: date */
+            end: string;
+            purpose: string;
+            urgentReason?: string;
+            note?: string;
+        };
+        ReservationItemResponse: {
+            /** Format: int64 */
+            equipmentId: number;
+            assetNo: string;
+            equipmentName: string;
+            category: string;
+            /** Format: int32 */
+            qty: number;
+        };
+        ReservationResponse: {
+            /** Format: int64 */
+            id: number;
+            rentalNo: string;
+            /** @enum {string} */
+            type: "NORMAL" | "URGENT";
+            /** @enum {string} */
+            status: "REQUESTED" | "APPROVED" | "CHECKED_OUT" | "RETURN_REQUESTED" | "OVERDUE" | "RETURNED" | "REJECTED" | "CANCELED";
+            /** Format: date */
+            start: string;
+            /** Format: date */
+            end: string;
+            purpose: string;
+            urgentReason: string | null;
+            note: string | null;
+            items: components["schemas"]["ReservationItemResponse"][];
+            /** Format: date-time */
+            createdAt: string;
+        };
         SignupRequest: {
             loginId: string;
             password: string;
@@ -376,6 +522,17 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
+        PageResponseReservationResponse: {
+            content: components["schemas"]["ReservationResponse"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            totalElements: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
         NoticeResponse: {
             /** Format: int64 */
             id: number;
@@ -418,6 +575,17 @@ export interface components {
             repairUnits: number;
             /** Format: int32 */
             repairItemCount: number;
+        };
+        PublicRentalResponse: {
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            status: "REQUESTED" | "APPROVED" | "CHECKED_OUT" | "RETURN_REQUESTED" | "OVERDUE" | "RETURNED" | "REJECTED" | "CANCELED";
+            /** Format: date */
+            start: string;
+            /** Format: date */
+            end: string;
+            items: components["schemas"]["ReservationItemResponse"][];
         };
         EquipmentResponse: {
             /** Format: int64 */
@@ -530,6 +698,52 @@ export interface operations {
             };
         };
     };
+    create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReservationRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReservationResponse"];
+                };
+            };
+        };
+    };
+    requestReturn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReservationResponse"];
+                };
+            };
+        };
+    };
     signup: {
         parameters: {
             query?: never;
@@ -638,6 +852,30 @@ export interface operations {
             };
         };
     };
+    mine: {
+        parameters: {
+            query?: {
+                status?: "REQUESTED" | "APPROVED" | "CHECKED_OUT" | "RETURN_REQUESTED" | "OVERDUE" | "RETURNED" | "REJECTED" | "CANCELED";
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageResponseReservationResponse"];
+                };
+            };
+        };
+    };
     list: {
         parameters: {
             query?: {
@@ -717,6 +955,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["HomeSummaryResponse"];
+                };
+            };
+        };
+    };
+    ongoing: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PublicRentalResponse"][];
                 };
             };
         };
@@ -870,6 +1130,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PageResponseAdminUserResponse"];
+                };
+            };
+        };
+    };
+    cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReservationResponse"];
                 };
             };
         };

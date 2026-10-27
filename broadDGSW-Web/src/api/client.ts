@@ -3,6 +3,7 @@ import { dot, localDate } from '../lib/format'
 import { CATEGORIES, DEPARTMENTS, EQUIPMENT, LOCATIONS, MOCK_TODAY, RENTALS } from '../mocks/data'
 import type {
   AdminEquipment,
+  AdminRental,
   Category,
   Department,
   Equipment,
@@ -87,6 +88,33 @@ const toEquipment = (e: Schemas['EquipmentResponse']): Equipment => ({
   acquiredAt: e.acquiredOn ?? '',
 })
 
+const RENTAL_STATUS: Record<Schemas['ReservationResponse']['status'], RentalStatus> = {
+  REQUESTED: '결재중',
+  APPROVED: '승인',
+  CHECKED_OUT: '대여중',
+  RETURN_REQUESTED: '반납신청',
+  OVERDUE: '연체',
+  RETURNED: '반납완료',
+  REJECTED: '반려',
+  CANCELED: '취소',
+}
+
+const toRental = (r: Schemas['ReservationResponse'] | Schemas['PublicRentalResponse']): Rental => {
+  const [first] = r.items
+  return {
+    id: r.id,
+    no: 'rentalNo' in r ? r.rentalNo : '',
+    equipmentId: first?.equipmentId ?? 0,
+    equipmentName: r.items.length > 1 ? `${first.equipmentName} 외 ${r.items.length - 1}종` : (first?.equipmentName ?? '-'),
+    category: first?.category ?? '',
+    qty: r.items.reduce((sum, i) => sum + i.qty, 0),
+    start: r.start,
+    end: r.end,
+    status: RENTAL_STATUS[r.status],
+    urgent: 'type' in r && r.type === 'URGENT',
+  }
+}
+
 const toNotice = (n: Schemas['NoticeResponse']): Notice => ({ id: n.id, tag: n.tag, title: n.title, body: n.body, date: dot(localDate(n.createdAt)) })
 
 /** 대여 상태 전이. 허용되지 않은 전이는 409 */
@@ -127,37 +155,21 @@ export const api = {
     return { from: res.from, booked: new Map(res.rows.map((r) => [r.equipmentId, r.booked])) }
   },
 
-  allRentals: () => wait([...db.rentals]),
-  myRentals: () => wait(db.rentals.filter((r) => r.mine)),
-  createRental: async (req: RentRequest): Promise<Rental> => {
-    if (!req.items.length) throw new ApiError('INVALID_INPUT', '대여할 장비를 선택하세요.')
-    const first = await api.equipment(req.items[0].equipmentId)
-    const created: Rental = {
-      id: `R-2609-0${seq++}`,
-      user: '김지훈',
-      dept: '방송부 2학년부',
-      equipmentId: first.assetNo,
-      equipmentName: req.items.length > 1 ? `${first.name} 외 ${req.items.length - 1}종` : first.name,
-      qty: req.items.reduce((sum, i) => sum + i.qty, 0),
-      start: req.start,
-      end: req.end,
-      status: req.type === '긴급' ? '승인' : '결재중',
-      urgent: req.type === '긴급',
-      mine: true,
-    }
-    db.rentals.unshift(created)
-    return wait(created)
-  },
-  cancelRental: async (id: string) => {
-    const r = findOr404(db.rentals, (x) => x.id === id, '대여')
-    if (r.status !== '결재중') throw new ApiError('INVALID_STATE', '승인 전에만 취소할 수 있습니다.')
-    r.status = '취소'
-    return wait(undefined)
-  },
-  requestReturn: async (id: string) => {
-    findOr404(db.rentals, (x) => x.id === id, '대여').status = '반납신청'
-    return wait(undefined)
-  },
+  /** 내 대여 내역 (최근 신청 순) */
+  myRentals: async () => (await unwrap(http.GET('/api/reservations/me', { params: { query: { size: 100 } } }))).content.map(toRental),
+  /** 홈 "대여 현황" (로그인 없이, 신청자 정보 없음) */
+  homeRentals: async () => (await unwrap(http.GET('/api/home/rentals', { params: { query: { limit: 4 } } }))).map(toRental),
+  createRental: async (req: RentRequest): Promise<Rental> =>
+    toRental(
+      await unwrap(
+        http.POST('/api/reservations', {
+          body: { ...req, type: req.type === '긴급' ? 'URGENT' : 'NORMAL', start: req.start, end: req.end },
+        }),
+      ),
+    ),
+  cancelRental: async (id: number) => toRental(await unwrap(http.DELETE('/api/reservations/{id}', { params: { path: { id } } }))),
+  requestReturn: async (id: number) =>
+    toRental(await unwrap(http.POST('/api/reservations/{id}/return-request', { params: { path: { id } } }))),
 
   /** 관심 장비 ID 목록 (로그인 필요) */
   favorites: () => unwrap(http.GET('/api/favorites')),
@@ -171,7 +183,8 @@ export const api = {
 
 /** 관리자 전용 API (/api/admin/**) */
 export const adminApi = {
-  // 대여 처리
+  // 대여 처리 (3단계까지 목 데이터)
+  rentals: (): Promise<AdminRental[]> => wait([...db.rentals]),
   transitionRental: async ({ id, action }: { id: string; action: keyof typeof TRANSITIONS }) => {
     const r = findOr404(db.rentals, (x) => x.id === id, '대여')
     const t = TRANSITIONS[action]

@@ -3,6 +3,7 @@ import { useApp } from '../auth/AppContext'
 import { ApiError, adminApi, api } from './client'
 
 /** 관리자 장비·통계 화면은 3단계까지 목 데이터를 쓴다 */
+export const useAdminRentals = () => useQuery({ queryKey: ['admin', 'rentals'], queryFn: adminApi.rentals })
 export const useAdminEquipmentList = () => useQuery({ queryKey: ['admin', 'equipment'], queryFn: adminApi.equipmentList })
 export const useAdminCategories = () => useQuery({ queryKey: ['admin', 'categories'], queryFn: adminApi.categories })
 export const useSignupRequests = () => useQuery({ queryKey: ['admin', 'signups'], queryFn: adminApi.signupRequests })

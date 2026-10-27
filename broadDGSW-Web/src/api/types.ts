@@ -64,7 +64,24 @@ export interface Schedule {
 
 export type HomeSummary = Schemas['HomeSummaryResponse']
 
+/** 대여 한 건 (GET /api/reservations/me, /api/home/rentals). 여러 장비면 equipmentName 은 "A 외 1종" */
 export interface Rental {
+  id: number
+  /** 대여 번호 R-2610-001 (홈 대여 현황에서는 빈 문자열) */
+  no: string
+  /** 첫 장비 */
+  equipmentId: number
+  equipmentName: string
+  category: string
+  qty: number
+  start: string
+  end: string
+  status: RentalStatus
+  urgent: boolean
+}
+
+/** 관리자 대여·통계 화면용 목 타입. 3단계에서 관리자 API 타입으로 바꾼다 */
+export interface AdminRental {
   id: string
   user: string
   dept: string

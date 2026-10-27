@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { api } from '../api/client'
-import { setUnauthorizedHandler } from '../api/http'
+import { bumpAuthEpoch, setUnauthorizedHandler } from '../api/http'
 import type { User } from '../api/types'
 
 type Modal = 'login' | 'signup' | null
@@ -20,6 +20,7 @@ interface AppState {
 
 const AppContext = createContext<AppState | null>(null)
 const ME_KEY = ['me']
+const USER_ONLY_KEYS = [['favorites'], ['rentals', 'me'], ['admin']]
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const qc = useQueryClient()
@@ -38,7 +39,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(
     async (loginId: string, password: string) => {
-      qc.setQueryData(ME_KEY, await api.login(loginId, password))
+      const me = await api.login(loginId, password)
+      bumpAuthEpoch()
+      qc.setQueryData(ME_KEY, me)
     },
     [qc],
   )
@@ -47,15 +50,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
     try {
       await api.logout()
     } finally {
+      bumpAuthEpoch()
       qc.setQueryData(ME_KEY, null)
-      // 이전 사용자의 데이터가 화면에 남지 않게 한다
-      qc.removeQueries({ predicate: (q) => q.queryKey[0] !== 'me' })
+      // 로그인해야 볼 수 있는 데이터는 지우고(다시 부르면 401), 공용 데이터는 새로 불러온다
+      for (const key of USER_ONLY_KEYS) qc.removeQueries({ queryKey: key })
+      void qc.resetQueries({ predicate: (q) => q.queryKey[0] !== 'me' })
     }
   }, [qc])
 
   useEffect(() => {
     setUnauthorizedHandler(() => {
       if (qc.getQueryData(ME_KEY) == null) return
+      bumpAuthEpoch()
       qc.setQueryData(ME_KEY, null)
       setModal('login')
       showToast('로그인이 만료되었습니다. 다시 로그인하세요.')
