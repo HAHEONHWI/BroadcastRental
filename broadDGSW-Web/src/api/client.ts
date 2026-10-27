@@ -1,17 +1,11 @@
-import { AUDIT_LOGS, DISPOSALS, INSPECTIONS, MEMBERS, REPAIRS } from '../mocks/admin'
 import { dot, localDate } from '../lib/format'
-import { CATEGORIES, DEPARTMENTS, EQUIPMENT, LOCATIONS, MOCK_TODAY, RENTALS } from '../mocks/data'
 import type {
-  AdminEquipment,
-  AdminRental,
   AdminReservation,
   Category,
-  Department,
   Equipment,
+  EquipmentDraft,
   EquipmentStatus,
   HomeSummary,
-  Inspection,
-  Location,
   Notice,
   Rental,
   RentalStatus,
@@ -28,42 +22,10 @@ import type { components } from './schema'
 
 export { ApiError }
 
-/*
- * 화면이 쓰는 API 계층. 인증, 가입 승인, 장비 조회·공지·관심 장비는 실제 백엔드를 부르고,
- * 나머지는 아직 목 데이터로 동작한다. 백엔드가 준비되는 대로 함수 안쪽만 http 호출로 바꾼다.
- */
-
-const wait = <T,>(value: T, ms = 120) => new Promise<T>((resolve) => setTimeout(() => resolve(value), ms))
-
-// 목 저장소: 화면끼리 같은 데이터를 보도록 한 곳에서 바꾼다
-const db = {
-  equipment: [...EQUIPMENT],
-  rentals: [...RENTALS],
-  categories: [...CATEGORIES],
-  locations: [...LOCATIONS],
-  departments: structuredClone(DEPARTMENTS),
-  members: [...MEMBERS],
-  inspections: [...INSPECTIONS],
-  repairs: [...REPAIRS],
-  disposals: [...DISPOSALS],
-  logs: [...AUDIT_LOGS],
-}
-let seq = 40
+/* 화면이 쓰는 API 계층. 모든 함수는 백엔드(openapi-fetch)를 부르고 화면에 맞는 모양으로 바꿔 돌려준다. */
 
 /** 이 기기 시간대의 오늘 (YYYY-MM-DD) */
 export const today = () => localDate(new Date().toISOString())
-
-function findOr404<T>(list: T[], pred: (x: T) => boolean, what: string) {
-  const found = list.find(pred)
-  if (!found) throw new ApiError('NOT_FOUND', `${what}을(를) 찾을 수 없습니다.`)
-  return found
-}
-
-function log(type: string, message: string) {
-  const d = new Date()
-  const pad = (n: number) => String(n).padStart(2, '0')
-  db.logs.unshift({ at: `${MOCK_TODAY.slice(5, 7)}.${MOCK_TODAY.slice(8)} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`, user: '김지훈', type, message, ip: '10.2.14.31' })
-}
 
 type Schemas = components['schemas']
 
@@ -88,6 +50,9 @@ const toEquipment = (e: Schemas['EquipmentResponse']): Equipment => ({
   rented: e.rented,
   status: EQUIPMENT_STATUS[e.status],
   acquiredAt: e.acquiredOn ?? '',
+  categoryId: e.categoryId,
+  locationId: e.locationId,
+  imageUrl: e.imageUrl ?? undefined,
 })
 
 const RENTAL_STATUS: Record<Schemas['ReservationResponse']['status'], RentalStatus> = {
@@ -157,7 +122,7 @@ export const api = {
   departments: () => unwrap(http.GET('/api/departments')),
   categories: (): Promise<Category[]> => unwrap(http.GET('/api/categories')),
   locations: async () => (await unwrap(http.GET('/api/locations'))).map((l) => l.name),
-  locationDetails: () => wait([...db.locations]),
+  locationDetails: () => unwrap(http.GET('/api/locations')),
   notices: async () => (await unwrap(http.GET('/api/notices', { params: { query: { size: 50 } } }))).content.map(toNotice),
   homeSummary: (): Promise<HomeSummary> => unwrap(http.GET('/api/home/summary')),
 
@@ -207,131 +172,89 @@ export const adminApi = {
     toAdminReservation(await unwrap(http.PATCH('/api/admin/reservations/{id}/{action}', { params: { path: { id, action } } }))),
   /** 보냈으면 true (알림 채널이 없으면 false) */
   remind: async (id: number) => (await unwrap(http.POST('/api/admin/reservations/{id}/remind', { params: { path: { id } } }))).sent,
-  // 통계 화면용 목 데이터 (4단계에서 통계 API로 바꾼다)
-  rentals: (): Promise<AdminRental[]> => wait([...db.rentals]),
 
-  // 장비 (3단계까지 목 데이터)
-  equipmentList: () => wait([...db.equipment]),
-  categories: () => wait([...db.categories]),
-  saveEquipment: async (eq: AdminEquipment) => {
-    const i = db.equipment.findIndex((e) => e.id === eq.id)
-    if (i >= 0) db.equipment[i] = eq
-    else db.equipment.push({ ...eq, id: `EQ-2026-${String(db.equipment.length + 1).padStart(4, '0')}` })
-    log('장비', `${eq.name} ${i >= 0 ? '수정' : '등록'}`)
-    return wait(undefined)
-  },
-  deleteEquipment: async (id: string) => {
-    if (db.rentals.some((r) => r.equipmentId === id && ['승인', '대여중', '반납신청', '연체'].includes(r.status)))
-      throw new ApiError('IN_USE', '진행 중인 대여가 있어 삭제할 수 없습니다.')
-    db.equipment = db.equipment.filter((e) => e.id !== id)
-    log('장비', `${id} 삭제`)
-    return wait(undefined)
-  },
-  setEquipmentStatus: async ({ id, status }: { id: string; status: EquipmentStatus }) => {
-    const eq = findOr404(db.equipment, (e) => e.id === id, '장비')
-    log('장비', `${id} 상태 변경: ${eq.status} → ${status}`)
-    eq.status = status
-    return wait(undefined)
-  },
-  addCategory: async (c: Category) => {
-    if (db.categories.some((x) => x.name === c.name)) throw new ApiError('DUPLICATE', '이미 있는 분류입니다.')
-    db.categories.push(c)
-    return wait(undefined)
-  },
-  deleteCategory: async (name: string) => {
-    if (db.equipment.some((e) => e.category === name)) throw new ApiError('IN_USE', '이 분류를 쓰는 장비가 있어 삭제할 수 없습니다.')
-    db.categories = db.categories.filter((c) => c.name !== name)
-    return wait(undefined)
-  },
-  addLocation: async (l: Location) => {
-    if (db.locations.some((x) => x.name === l.name)) throw new ApiError('DUPLICATE', '이미 있는 보관장소입니다.')
-    db.locations.push(l)
-    return wait(undefined)
-  },
-  deleteLocation: async (name: string) => {
-    if (db.equipment.some((e) => e.location === name)) throw new ApiError('IN_USE', '이 장소에 보관 중인 장비가 있어 삭제할 수 없습니다.')
-    db.locations = db.locations.filter((l) => l.name !== name)
-    return wait(undefined)
-  },
+  // 장비 (목록은 api.equipmentList)
+  saveEquipment: async ({ id, ...body }: EquipmentDraft) =>
+    toEquipment(
+      await unwrap(
+        id
+          ? http.PUT('/api/admin/equipments/{id}', { params: { path: { id } }, body })
+          : http.POST('/api/admin/equipments', { body }),
+      ),
+    ),
+  deleteEquipment: (id: number) => unwrap(http.DELETE('/api/admin/equipments/{id}', { params: { path: { id } } })),
+  setEquipmentStatus: async ({ id, status }: { id: number; status: 'AVAILABLE' | 'UNAVAILABLE' }) =>
+    toEquipment(await unwrap(http.PATCH('/api/admin/equipments/{id}/status', { params: { path: { id } }, body: { status } }))),
+  uploadEquipmentImage: async ({ id, file }: { id: number; file: File }) =>
+    toEquipment(
+      await unwrap(
+        http.POST('/api/admin/equipments/{id}/image', {
+          params: { path: { id } },
+          body: { file: file as unknown as string },
+          bodySerializer: (b) => {
+            const form = new FormData()
+            form.append('file', b?.file as unknown as Blob)
+            return form
+          },
+        }),
+      ),
+    ),
+  units: (equipmentId: number) => unwrap(http.GET('/api/admin/equipments/{id}/units', { params: { path: { id: equipmentId } } })),
+  setUnitCondition: ({ unitId, condition }: { unitId: number; condition: UnitCondition }) =>
+    unwrap(http.PATCH('/api/admin/units/{unitId}', { params: { path: { unitId } }, body: { condition } })),
+  addCategory: (body: { name: string; icon?: string }) => unwrap(http.POST('/api/admin/categories', { body })),
+  deleteCategory: (id: number) => unwrap(http.DELETE('/api/admin/categories/{id}', { params: { path: { id } } })),
+  addLocation: (body: { name: string; building?: string; managerName?: string }) => unwrap(http.POST('/api/admin/locations', { body })),
+  deleteLocation: (id: number) => unwrap(http.DELETE('/api/admin/locations/{id}', { params: { path: { id } } })),
+  /** 바뀐 유닛 수 */
+  reissueQr: async (equipmentIds: number[]) => (await unwrap(http.POST('/api/admin/qr/reissue', { body: { equipmentIds } }))).units,
+  qrLabels: (equipmentIds: number[]) => unwrap(http.GET('/api/admin/qr/labels', { params: { query: { equipmentId: equipmentIds } } })),
 
   // 점검 · 수리 · 폐기
-  inspections: () => wait([...db.inspections]),
-  addInspection: async (x: Omit<Inspection, 'id' | 'by'>) => {
-    db.inspections.unshift({ ...x, id: `IN-${String(seq++).padStart(4, '0')}`, by: '김지훈' })
-    return wait(undefined)
-  },
-  repairs: () => wait([...db.repairs]),
-  addRepair: async (x: { equipmentId: string; issue: string; vendor: string; due: string }) => {
-    const eq = findOr404(db.equipment, (e) => e.id === x.equipmentId, '장비')
-    db.repairs.unshift({ ...x, id: `RP-0${seq++}`, equipment: eq.name, date: MOCK_TODAY, stage: '접수' })
-    eq.status = '수리중'
-    return wait(undefined)
-  },
-  advanceRepair: async (id: string) => {
-    const r = findOr404(db.repairs, (x) => x.id === id, '수리')
-    r.stage = r.stage === '접수' ? '진행중' : '완료'
-    const eq = db.equipment.find((e) => e.id === r.equipmentId)
-    if (eq && r.stage === '완료') eq.status = '대여가능'
-    return wait(undefined)
-  },
-  disposals: () => wait([...db.disposals]),
-  addDisposal: async (x: { equipmentId: string; reason: string }) => {
-    db.disposals.unshift({ ...x, date: MOCK_TODAY, state: '검토중' })
-    return wait(undefined)
-  },
-  confirmDisposal: async (equipmentId: string) => {
-    findOr404(db.disposals, (x) => x.equipmentId === equipmentId, '폐기 요청').state = '폐기완료'
-    const eq = db.equipment.find((e) => e.id === equipmentId)
-    if (eq) {
-      eq.status = '폐기'
-      eq.avail = 0
-    }
-    return wait(undefined)
-  },
+  inspections: () => unwrap(http.GET('/api/admin/inspections')),
+  addInspection: (body: Schemas['InspectionRequest']) => unwrap(http.POST('/api/admin/inspections', { body })),
+  repairs: () => unwrap(http.GET('/api/admin/repairs')),
+  addRepair: (body: Schemas['RepairRequest']) => unwrap(http.POST('/api/admin/repairs', { body })),
+  advanceRepair: (id: number) => unwrap(http.PATCH('/api/admin/repairs/{id}/next', { params: { path: { id } } })),
+  disposals: () => unwrap(http.GET('/api/admin/disposals')),
+  requestDisposal: (body: Schemas['DisposalRequest']) => unwrap(http.POST('/api/admin/disposals', { body })),
+  confirmDisposal: (id: number) => unwrap(http.PATCH('/api/admin/disposals/{id}/confirm', { params: { path: { id } } })),
 
   // 사용자 · 부서
-  members: () => wait(db.members.map((m) => ({ ...m }))),
   /** 가입 승인 대기 목록 (먼저 신청한 순서) */
   signupRequests: () => unwrap(http.GET('/api/admin/users', { params: { query: { status: 'PENDING', size: 100 } } })),
+  /** 승인된 사용자. q 는 이름·아이디 검색 */
+  users: (q: string) => unwrap(http.GET('/api/admin/users', { params: { query: { status: 'ACTIVE', q: q || undefined, size: 100 } } })),
   approveUser: (id: number) => unwrap(http.PATCH('/api/admin/users/{id}/approve', { params: { path: { id } } })),
   rejectUser: (id: number) => unwrap(http.PATCH('/api/admin/users/{id}/reject', { params: { path: { id } } })),
-  setRole: async ({ loginId, role }: { loginId: string; role: Role }) => {
-    const m = findOr404(db.members, (x) => x.loginId === loginId, '사용자')
-    log('권한', `${m.name} 권한 변경: ${m.role === 'ADMIN' ? '관리자' : '유저'} → ${role === 'ADMIN' ? '관리자' : '유저'}`)
-    m.role = role
-    return wait(undefined)
+  setRole: ({ id, role }: { id: number; role: Role }) => unwrap(http.PATCH('/api/admin/users/{id}/role', { params: { path: { id } }, body: { role } })),
+  setActive: ({ id, active }: { id: number; active: boolean }) =>
+    unwrap(http.PATCH('/api/admin/users/{id}/active', { params: { path: { id } }, body: { active } })),
+  departments: () => unwrap(http.GET('/api/admin/departments')),
+  addDepartment: (body: { name: string; parentId?: number }) => unwrap(http.POST('/api/admin/departments', { body })),
+  renameDepartment: ({ id, name }: { id: number; name: string }) => unwrap(http.PUT('/api/admin/departments/{id}', { params: { path: { id } }, body: { name } })),
+  deleteDepartment: (id: number) => unwrap(http.DELETE('/api/admin/departments/{id}', { params: { path: { id } } })),
+
+  // 공지 · 감사 로그 · 알림 설정 · 통계
+  saveNotice: ({ id, ...body }: { id?: number; tag: string; title: string; body: string }) =>
+    unwrap(id ? http.PUT('/api/admin/notices/{id}', { params: { path: { id } }, body }) : http.POST('/api/admin/notices', { body })),
+  deleteNotice: (id: number) => unwrap(http.DELETE('/api/admin/notices/{id}', { params: { path: { id } } })),
+  auditLogs: (type?: string) => unwrap(http.GET('/api/admin/audit-logs', { params: { query: { type, size: 100 } } })),
+  notificationSettings: () => unwrap(http.GET('/api/admin/settings/notifications')),
+  saveNotificationSettings: (body: Schemas['NotificationSettings']) => unwrap(http.PUT('/api/admin/settings/notifications', { body })),
+  stats: () => unwrap(http.GET('/api/admin/stats')),
+  /** 서버가 만든 CSV 를 받아 파일로 저장한다 */
+  downloadStatsCsv: async () => {
+    const res = await fetch('/api/admin/stats/export', { credentials: 'same-origin' })
+    if (!res.ok) throw new ApiError(`HTTP_${res.status}`, 'CSV를 받지 못했습니다.', res.status)
+    const name = decodeURIComponent(/filename\*=UTF-8''([^;]+)/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? `대여현황_${today()}.csv`)
+    const url = URL.createObjectURL(await res.blob())
+    const a = document.createElement('a')
+    a.href = url
+    a.download = name
+    a.click()
+    URL.revokeObjectURL(url)
   },
-  toggleActive: async (loginId: string) => {
-    const m = findOr404(db.members, (x) => x.loginId === loginId, '사용자')
-    m.active = !m.active
-    return wait(undefined)
-  },
-  departments: () => wait(structuredClone(db.departments)),
-  addDepartment: async ({ name, parentId }: { name: string; parentId?: number }) => {
-    const id = 100 + seq++
-    if (parentId) {
-      const parent = findOr404(db.departments, (d) => d.id === parentId, '부서')
-      parent.children = [...parent.children, { id, name, children: [] }]
-    } else db.departments.push({ id, name, children: [] })
-    return wait(undefined)
-  },
-  deleteDepartment: async (id: number) => {
-    const label = (d: Department, parent?: Department) => (parent ? `${parent.name} ${d.name}` : d.name)
-    for (const d of db.departments) {
-      if (d.id === id) {
-        if (d.children.length) throw new ApiError('IN_USE', '하위 부서를 먼저 삭제하세요.')
-        if (db.members.some((m) => m.dept === label(d))) throw new ApiError('IN_USE', '소속 유저가 있어 삭제할 수 없습니다.')
-        db.departments = db.departments.filter((x) => x.id !== id)
-        return wait(undefined)
-      }
-      const child = d.children.find((c) => c.id === id)
-      if (child) {
-        if (db.members.some((m) => m.dept === label(child, d))) throw new ApiError('IN_USE', '소속 유저가 있어 삭제할 수 없습니다.')
-        d.children = d.children.filter((c) => c.id !== id)
-        return wait(undefined)
-      }
-    }
-    throw new ApiError('NOT_FOUND', '부서를 찾을 수 없습니다.')
-  },
-  auditLogs: () => wait([...db.logs]),
 }
+
+type UnitCondition = Schemas['UnitResponse']['condition']

@@ -22,6 +22,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/settings/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 알림 설정 */
+        get: operations["get"];
+        /**
+         * 알림 설정 저장
+         * @description 보낸 키만 바꾼다. 모르는 키는 400
+         */
+        put: operations["put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/notices/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 공지 수정 */
+        put: operations["update"];
+        post?: never;
+        /** 공지 삭제 */
+        delete: operations["delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/equipments/{id}": {
         parameters: {
             query?: never;
@@ -34,13 +73,34 @@ export interface paths {
          * 장비 수정
          * @description qty 를 늘리면 유닛을 더한다. 줄이는 것은 유닛 분실 처리로
          */
-        put: operations["update"];
+        put: operations["update_1"];
         post?: never;
         /**
          * 장비 삭제
          * @description 대여·폐기 이력이 있으면 409 IN_USE (폐기 처리를 쓴다)
          */
-        delete: operations["delete"];
+        delete: operations["delete_1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/departments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 부서 이름 변경 */
+        put: operations["rename"];
+        post?: never;
+        /**
+         * 부서 삭제
+         * @description 하위 부서나 소속 사용자가 있으면 409 IN_USE
+         */
+        delete: operations["delete_2"];
         options?: never;
         head?: never;
         patch?: never;
@@ -207,6 +267,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/notices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 공지 작성 */
+        post: operations["create_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/locations": {
         parameters: {
             query?: never;
@@ -255,7 +332,7 @@ export interface paths {
          * 장비 등록
          * @description 자산번호(EQ-올해-0001)는 자동. qty 만큼 유닛을 만든다
          */
-        post: operations["create_1"];
+        post: operations["create_2"];
         delete?: never;
         options?: never;
         head?: never;
@@ -300,6 +377,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/departments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 부서 트리 (소속 인원 포함) */
+        get: operations["tree"];
+        put?: never;
+        /**
+         * 부서 추가
+         * @description parentId 를 주면 그 아래 하위 부서. 같은 이름이면 409 DUPLICATE
+         */
+        post: operations["add_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/categories": {
         parameters: {
             query?: never;
@@ -315,6 +413,26 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/admin/users/{id}/role": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * 권한 변경
+         * @description USER, ADMIN. 내 계정이거나 마지막 관리자면 409. 바꾸면 그 사용자는 다시 로그인해야 한다
+         */
+        patch: operations["role"];
         trace?: never;
     };
     "/api/admin/users/{id}/reject": {
@@ -355,6 +473,26 @@ export interface paths {
          * @description PENDING, REJECTED → ACTIVE. 이미 승인된 계정이면 409 INVALID_STATE
          */
         patch: operations["approve"];
+        trace?: never;
+    };
+    "/api/admin/users/{id}/active": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * 계정 활성 변경
+         * @description 비활성 계정은 로그인할 수 없고, 로그인 중이면 세션이 끊긴다
+         */
+        patch: operations["active"];
         trace?: never;
     };
     "/api/admin/units/{unitId}": {
@@ -722,6 +860,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 통계 지표
+         * @description 이번 달 대여 건수, 최근 6개월 장비별 대여 횟수(상위 6), 부서별 대여·연체 건수
+         */
+        get: operations["stats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/stats/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 대여 현황 CSV
+         * @description 전체 대여 내역. 엑셀에서 한글이 깨지지 않게 UTF-8 BOM 을 붙인다
+         */
+        get: operations["export"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/reservations": {
         parameters: {
             query?: never;
@@ -796,6 +974,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/audit-logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 감사 로그
+         * @description 최신순. type 으로 분류(로그인, 대여, 장비, 권한, 부서, 공지, 알림)를 거른다
+         */
+        get: operations["list_5"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/reservations/{id}": {
         parameters: {
             query?: never;
@@ -860,6 +1058,20 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        NotificationSettings: {
+            kinds: {
+                [key: string]: boolean;
+            };
+            channels: {
+                [key: string]: boolean;
+            };
+            discordConfigured: boolean;
+        };
+        NoticeRequest: {
+            tag: string;
+            title: string;
+            body: string;
+        };
         EquipmentSaveRequest: {
             name: string;
             model?: string;
@@ -900,6 +1112,9 @@ export interface components {
             /** Format: date */
             acquiredOn: string | null;
             imageUrl: string | null;
+        };
+        RenameRequest: {
+            name: string;
         };
         ReservationItemRequest: {
             /** Format: int64 */
@@ -1006,9 +1221,18 @@ export interface components {
             equipmentId: number;
             reason: string;
         };
+        DepartmentRequest: {
+            name: string;
+            /** Format: int64 */
+            parentId?: number;
+        };
         CategoryRequest: {
             name: string;
             icon?: string;
+        };
+        RoleRequest: {
+            /** @enum {string} */
+            role: "USER" | "ADMIN";
         };
         AdminUserResponse: {
             /** Format: int64 */
@@ -1027,6 +1251,9 @@ export interface components {
             lastLoginAt: string | null;
             /** Format: date-time */
             createdAt: string;
+        };
+        ActiveRequest: {
+            active: boolean;
         };
         UnitConditionRequest: {
             /** @enum {string} */
@@ -1170,6 +1397,24 @@ export interface components {
             /** Format: int32 */
             totalPages: number;
         };
+        DepartmentUsage: {
+            name: string;
+            /** Format: int64 */
+            count: number;
+            /** Format: int64 */
+            overdue: number;
+        };
+        RankItem: {
+            name: string;
+            /** Format: int64 */
+            count: number;
+        };
+        StatsResponse: {
+            /** Format: int64 */
+            monthCount: number;
+            topEquipment: components["schemas"]["RankItem"][];
+            departments: components["schemas"]["DepartmentUsage"][];
+        };
         PageResponseAdminReservationResponse: {
             content: components["schemas"]["AdminReservationResponse"][];
             /** Format: int32 */
@@ -1250,6 +1495,38 @@ export interface components {
             /** @enum {string} */
             state: "REVIEW" | "DONE";
         };
+        AdminDepartmentResponse: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            /** Format: int32 */
+            sortOrder: number;
+            /** Format: int64 */
+            userCount: number;
+            children: components["schemas"]["AdminDepartmentResponse"][];
+        };
+        AuditLogResponse: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            at: string;
+            userName: string | null;
+            loginId: string | null;
+            type: string;
+            message: string;
+            ip: string | null;
+        };
+        PageResponseAuditLogResponse: {
+            content: components["schemas"]["AuditLogResponse"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            totalElements: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
     };
     responses: never;
     parameters: never;
@@ -1299,7 +1576,95 @@ export interface operations {
             };
         };
     };
+    get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["NotificationSettings"];
+                };
+            };
+        };
+    };
+    put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationSettings"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["NotificationSettings"];
+                };
+            };
+        };
+    };
     update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoticeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -1325,7 +1690,51 @@ export interface operations {
             };
         };
     };
-    delete: {
+    delete_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    rename: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenameRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -1547,6 +1956,28 @@ export interface operations {
             };
         };
     };
+    create_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoticeRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     addLocation: {
         parameters: {
             query?: never;
@@ -1611,7 +2042,7 @@ export interface operations {
             };
         };
     };
-    create_1: {
+    create_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -1706,6 +2137,48 @@ export interface operations {
             };
         };
     };
+    tree: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AdminDepartmentResponse"][];
+                };
+            };
+        };
+    };
+    add_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DepartmentRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     addCategory: {
         parameters: {
             query?: never;
@@ -1725,6 +2198,32 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    role: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AdminUserResponse"];
+                };
             };
         };
     };
@@ -1760,6 +2259,32 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AdminUserResponse"];
+                };
+            };
+        };
+    };
+    active: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActiveRequest"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -2175,6 +2700,7 @@ export interface operations {
         parameters: {
             query?: {
                 status?: "PENDING" | "ACTIVE" | "REJECTED";
+                q?: string;
                 page?: number;
                 size?: number;
             };
@@ -2191,6 +2717,46 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PageResponseAdminUserResponse"];
+                };
+            };
+        };
+    };
+    stats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["StatsResponse"];
+                };
+            };
+        };
+    };
+    export: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
                 };
             };
         };
@@ -2279,6 +2845,30 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["UnitResponse"][];
+                };
+            };
+        };
+    };
+    list_5: {
+        parameters: {
+            query?: {
+                type?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageResponseAuditLogResponse"];
                 };
             };
         };

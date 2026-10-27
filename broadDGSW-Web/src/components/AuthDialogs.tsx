@@ -4,7 +4,7 @@ import { ApiError, api } from '../api/client'
 import { useDepartments } from '../api/queries'
 import { useApp } from '../auth/AppContext'
 import logo from '../assets/dgsw-logo.png'
-import { ORG_NAME } from '../mocks/data'
+import { ORG_NAME } from '../lib/constants'
 
 function ErrorLine({ message }: { message: string }) {
   return (
