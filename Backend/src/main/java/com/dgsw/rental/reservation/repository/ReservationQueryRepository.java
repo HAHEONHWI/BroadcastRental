@@ -146,22 +146,26 @@ public class ReservationQueryRepository {
 		return counts;
 	}
 
-	/** 반납 예정일이 지난 대여중 건을 연체로 바꾸고 바뀐 건의 대여 번호와 신청자를 돌려준다 */
-	public List<String[]> markOverdue(OffsetDateTime now) {
+	/** 알림을 보낼 대여 한 건과 신청자 */
+	public record Borrower(String rentalNo, long userId, String name, String loginId) {
+	}
+
+	/** 반납 예정일이 지난 대여중 건을 연체로 바꾸고 바뀐 건을 돌려준다 */
+	public List<Borrower> markOverdue(OffsetDateTime now) {
 		return jdbc.query("""
 			UPDATE reservation r SET status = 'OVERDUE', updated_at = now()
 			FROM users u
 			WHERE u.id = r.user_id AND r.status = 'CHECKED_OUT' AND r.end_at <= :now
-			RETURNING r.rental_no, u.name, u.login_id
-			""", Map.of("now", now), (rs, i) -> new String[] {rs.getString("rental_no"), rs.getString("name"), rs.getString("login_id")});
+			RETURNING r.rental_no, u.id, u.name, u.login_id
+			""", Map.of("now", now), (rs, i) -> new Borrower(rs.getString("rental_no"), rs.getLong("id"), rs.getString("name"), rs.getString("login_id")));
 	}
 
-	/** [from, to) 사이에 반납 예정인 대여중 건: 대여 번호, 이름, 아이디 */
-	public List<String[]> findDueBetween(OffsetDateTime from, OffsetDateTime to) {
+	/** [from, to) 사이에 반납 예정인 대여중 건 */
+	public List<Borrower> findDueBetween(OffsetDateTime from, OffsetDateTime to) {
 		return jdbc.query("""
-			SELECT r.rental_no, u.name, u.login_id FROM reservation r JOIN users u ON u.id = r.user_id
+			SELECT r.rental_no, u.id, u.name, u.login_id FROM reservation r JOIN users u ON u.id = r.user_id
 			WHERE r.status = 'CHECKED_OUT' AND r.end_at > :from AND r.end_at <= :to ORDER BY r.end_at
-			""", Map.of("from", from, "to", to), (rs, i) -> new String[] {rs.getString("rental_no"), rs.getString("name"), rs.getString("login_id")});
+			""", Map.of("from", from, "to", to), (rs, i) -> new Borrower(rs.getString("rental_no"), rs.getLong("id"), rs.getString("name"), rs.getString("login_id")));
 	}
 
 	/** 진행 중인 대여를 시작일이 빠른 순으로 */

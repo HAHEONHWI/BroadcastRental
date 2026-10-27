@@ -241,7 +241,7 @@ export const adminApi = {
   deleteNotice: (id: number) => unwrap(http.DELETE('/api/admin/notices/{id}', { params: { path: { id } } })),
   auditLogs: (type?: string) => unwrap(http.GET('/api/admin/audit-logs', { params: { query: { type, size: 100 } } })),
   notificationSettings: () => unwrap(http.GET('/api/admin/settings/notifications')),
-  saveNotificationSettings: (body: Schemas['NotificationSettings']) => unwrap(http.PUT('/api/admin/settings/notifications', { body })),
+  saveNotificationSettings: (body: Schemas['NotificationSettingsRequest']) => unwrap(http.PUT('/api/admin/settings/notifications', { body })),
   stats: () => unwrap(http.GET('/api/admin/stats')),
   /** 서버가 만든 CSV 를 받아 파일로 저장한다 */
   downloadStatsCsv: async () => {

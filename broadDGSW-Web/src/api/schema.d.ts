@@ -1058,6 +1058,14 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        NotificationSettingsRequest: {
+            kinds: {
+                [key: string]: boolean;
+            };
+            channels: {
+                [key: string]: boolean;
+            };
+        };
         NotificationSettings: {
             kinds: {
                 [key: string]: boolean;
@@ -1066,6 +1074,7 @@ export interface components {
                 [key: string]: boolean;
             };
             discordConfigured: boolean;
+            mailConfigured: boolean;
         };
         NoticeRequest: {
             tag: string;
@@ -1605,7 +1614,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["NotificationSettings"];
+                "application/json": components["schemas"]["NotificationSettingsRequest"];
             };
         };
         responses: {

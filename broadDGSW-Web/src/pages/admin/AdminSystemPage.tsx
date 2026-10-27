@@ -257,10 +257,10 @@ function NotifyTab() {
           <Switch on={!!s.channels.discord} label="Discord" onChange={() => toggle('channels', 'discord')} />
         </div>
         <div className="flex items-center justify-between py-2">
-          <div className="flex flex-col"><span className="text-[15px]">이메일</span><span className="text-[13px] text-n-400">메일 서버가 정해지면 지원합니다</span></div>
+          <div className="flex flex-col"><span className="text-[15px]">이메일</span><span className="text-[13px] text-n-400">{s.mailConfigured ? '신청자·관리자 메일로 발송' : '서버에 SMTP_HOST 가 없어 보내지 않습니다'}</span></div>
           <Switch on={!!s.channels.email} label="이메일" onChange={() => toggle('channels', 'email')} />
         </div>
-        <button className="btn btn-primary mt-1.5 self-start" disabled={!draft || save.isPending} onClick={() => save.mutate(s, { onSuccess: () => setDraft(null) })}>저장</button>
+        <button className="btn btn-primary mt-1.5 self-start" disabled={!draft || save.isPending} onClick={() => save.mutate({ kinds: s.kinds, channels: s.channels }, { onSuccess: () => setDraft(null) })}>저장</button>
       </Panel>
     </div>
   )

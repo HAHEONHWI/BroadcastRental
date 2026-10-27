@@ -90,7 +90,7 @@ public class AdminReservationService {
 		if (r.status() != ReservationStatus.OVERDUE) {
 			throw new ApiException(ErrorCode.INVALID_STATE, "연체 중인 대여만 독촉할 수 있습니다.");
 		}
-		boolean sent = notificationService.send(NotifyKind.OVERDUE,
+		boolean sent = notificationService.sendTo(NotifyKind.OVERDUE, r.userId(),
 			"[반납 독촉] %s(%s)님, %s 대여 장비의 반납 기한(%s)이 지났습니다. 방송실에 반납해 주세요."
 				.formatted(r.userName(), r.userLoginId(), r.rentalNo(), r.end()));
 		auditLogger.log(adminId, "알림", "%s 반납 독촉%s".formatted(r.rentalNo(), sent ? "" : " (발송 채널 없음)"));

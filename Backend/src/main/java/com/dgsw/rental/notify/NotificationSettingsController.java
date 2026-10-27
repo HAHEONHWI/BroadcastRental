@@ -7,6 +7,7 @@ import com.dgsw.rental.common.error.ErrorCode;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -14,7 +15,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,15 +35,17 @@ public class NotificationSettingsController {
 
 	private final NamedParameterJdbcTemplate jdbc;
 	private final AuditLogger auditLogger;
-
-	@Value("${app.notify.discord-webhook-url:}")
-	private String discordWebhookUrl;
+	private final NotificationService notificationService;
 
 	/**
-	 * kinds, channels 는 키 → 켜짐 여부. discordConfigured 는 서버에 웹훅 주소가 있는지(없으면 켜도 로그로만 남는다).
-	 * 메일 채널은 아직 발송 기능이 없다.
+	 * kinds, channels 는 키 → 켜짐 여부. discordConfigured, mailConfigured 는 서버에 웹훅 주소·SMTP 서버가 있는지
+	 * (없으면 그 채널을 켜도 보내지 않는다).
 	 */
-	public record NotificationSettings(@NotNull Map<String, Boolean> kinds, @NotNull Map<String, Boolean> channels, boolean discordConfigured) {
+	public record NotificationSettings(Map<String, Boolean> kinds, Map<String, Boolean> channels, boolean discordConfigured, boolean mailConfigured) {
+	}
+
+	/** 바꿀 키만 보낸다 */
+	public record NotificationSettingsRequest(@NotNull Map<String, Boolean> kinds, @NotNull Map<String, Boolean> channels) {
 	}
 
 	@Operation(summary = "알림 설정")
@@ -56,13 +58,13 @@ public class NotificationSettingsController {
 		Map<String, Boolean> channels = new LinkedHashMap<>();
 		channels.put("email", value("channel.email"));
 		channels.put("discord", value("channel.discord"));
-		return new NotificationSettings(kinds, channels, !discordWebhookUrl.isBlank());
+		return new NotificationSettings(kinds, channels, notificationService.discordConfigured(), notificationService.mailConfigured());
 	}
 
 	@Operation(summary = "알림 설정 저장", description = "보낸 키만 바꾼다. 모르는 키는 400")
 	@PutMapping
 	@Transactional
-	public NotificationSettings put(@Parameter(hidden = true) @AuthenticationPrincipal LoginUser admin, @RequestBody NotificationSettings req) {
+	public NotificationSettings put(@Parameter(hidden = true) @AuthenticationPrincipal LoginUser admin, @Valid @RequestBody NotificationSettingsRequest req) {
 		Set<String> kindKeys = Arrays.stream(NotifyKind.values()).map(NotifyKind::key).collect(Collectors.toSet());
 		if (req.kinds() != null) {
 			req.kinds().forEach((k, v) -> save(kindKeys, "notify.", k, v));

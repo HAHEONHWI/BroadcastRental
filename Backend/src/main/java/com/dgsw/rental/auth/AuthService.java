@@ -5,6 +5,8 @@ import com.dgsw.rental.auth.dto.MeResponse;
 import com.dgsw.rental.auth.dto.SignupRequest;
 import com.dgsw.rental.common.error.ApiException;
 import com.dgsw.rental.common.error.ErrorCode;
+import com.dgsw.rental.notify.NotificationService;
+import com.dgsw.rental.notify.NotifyKind;
 import com.dgsw.rental.user.domain.Department;
 import com.dgsw.rental.user.domain.User;
 import com.dgsw.rental.user.repository.DepartmentRepository;
@@ -23,6 +25,7 @@ public class AuthService {
 	private final UserRepository userRepository;
 	private final DepartmentRepository departmentRepository;
 	private final PasswordEncoder passwordEncoder;
+	private final NotificationService notificationService;
 
 	@Transactional
 	public void signup(SignupRequest req) {
@@ -41,6 +44,8 @@ public class AuthService {
 		}
 		userRepository.save(User.signup(loginId, passwordEncoder.encode(req.password()), req.name().trim(),
 			blankToNull(req.email()), department, position));
+		notificationService.send(NotifyKind.APPROVAL_REQUEST,
+			"[가입 승인 요청] %s(%s, %s)님이 가입을 신청했습니다. 시스템 관리 → 가입 승인에서 처리해 주세요.".formatted(req.name().trim(), loginId, department.fullName()));
 	}
 
 	/** 비밀번호가 맞은 뒤에만 계정 상태를 알려준다 (아이디만으로 가입 여부를 알아낼 수 없게) */
