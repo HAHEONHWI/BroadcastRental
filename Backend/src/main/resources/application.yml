@@ -17,6 +17,10 @@ spring:
         default_batch_fetch_size: 100
   flyway:
     locations: classpath:db/migration
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
   session:
     timeout: 8h
     jdbc:
@@ -37,6 +41,8 @@ springdoc:
     path: /api/swagger-ui
 
 app:
+  # 장비 사진 등 업로드 파일 위치 (Docker 에서는 /app/uploads 볼륨)
+  upload-dir: ${UPLOAD_DIR:uploads}
   notify:
     # 비어 있으면 알림은 로그로만 남긴다
     discord-webhook-url: ${DISCORD_WEBHOOK_URL:}

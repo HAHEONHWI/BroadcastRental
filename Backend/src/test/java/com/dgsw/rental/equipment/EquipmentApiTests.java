@@ -113,8 +113,9 @@ class EquipmentApiTests {
 		assertThat(notices.get("totalElements").asLong()).isEqualTo(7);
 		assertThat(notices.get("content").get(0).get("title").asString()).startsWith("10월 정기 장비 점검");
 
-		assertThat(getJson("/api/categories")).hasSize(8);
-		assertThat(getJson("/api/locations")).hasSize(5);
+		// 다른 테스트가 분류·보관장소를 더할 수 있어 시드 수 이상인지만 본다
+		assertThat(getJson("/api/categories").size()).isGreaterThanOrEqualTo(8);
+		assertThat(getJson("/api/locations").size()).isGreaterThanOrEqualTo(5);
 	}
 
 	@Test

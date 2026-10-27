@@ -1,6 +1,7 @@
 package com.dgsw.rental.auth;
 
 import com.dgsw.rental.auth.dto.LoginRequest;
+import com.dgsw.rental.common.audit.AuditLogger;
 import com.dgsw.rental.auth.dto.MeResponse;
 import com.dgsw.rental.auth.dto.SignupRequest;
 import io.swagger.v3.oas.annotations.Operation;
@@ -33,6 +34,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
 
 	private final AuthService authService;
+	private final AuditLogger auditLogger;
 	private final SecurityContextRepository securityContextRepository = new HttpSessionSecurityContextRepository();
 	private final SecurityContextHolderStrategy contextHolder = SecurityContextHolder.getContextHolderStrategy();
 
@@ -47,6 +49,7 @@ public class AuthController {
 	@PostMapping("/auth/login")
 	public MeResponse login(@Valid @RequestBody LoginRequest req, HttpServletRequest request, HttpServletResponse response) {
 		LoginUser user = authService.login(req);
+		auditLogger.log(user.id(), "로그인", "로그인");
 		// 세션 고정 공격 방지: 로그인 전부터 있던 세션이면 ID를 새로 바꾼다
 		if (request.getSession(false) != null) {
 			request.changeSessionId();

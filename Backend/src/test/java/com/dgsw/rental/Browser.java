@@ -9,6 +9,8 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
 
 /** 브라우저처럼 쿠키(SESSION, XSRF-TOKEN)를 들고 다니고, CSRF 토큰을 X-XSRF-TOKEN 헤더로 돌려보내는 테스트 클라이언트 */
 public final class Browser {
@@ -38,6 +40,14 @@ public final class Browser {
 		return send(HttpMethod.PUT, path, null);
 	}
 
+	public ResponseEntity<String> put(String path, Object body) {
+		return send(HttpMethod.PUT, path, body);
+	}
+
+	public ResponseEntity<String> patch(String path, Object body) {
+		return send(HttpMethod.PATCH, path, body);
+	}
+
 	public ResponseEntity<String> delete(String path) {
 		return send(HttpMethod.DELETE, path, null);
 	}
@@ -46,13 +56,27 @@ public final class Browser {
 		return send(HttpMethod.PATCH, path, null);
 	}
 
+	/** multipart 파일 하나를 part 이름으로 올린다 */
+	public ResponseEntity<String> upload(String path, String part, byte[] content, String filename, MediaType type) {
+		HttpHeaders fileHeaders = new HttpHeaders();
+		fileHeaders.setContentType(type);
+		fileHeaders.setContentDispositionFormData(part, filename);
+		MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
+		body.add(part, new HttpEntity<>(content, fileHeaders));
+		return send(HttpMethod.POST, path, body, MediaType.MULTIPART_FORM_DATA);
+	}
+
 	public String cookie(String name) {
 		return cookies.get(name);
 	}
 
 	private ResponseEntity<String> send(HttpMethod method, String path, Object body) {
+		return send(method, path, body, MediaType.APPLICATION_JSON);
+	}
+
+	private ResponseEntity<String> send(HttpMethod method, String path, Object body, MediaType contentType) {
 		HttpHeaders headers = new HttpHeaders();
-		headers.setContentType(MediaType.APPLICATION_JSON);
+		headers.setContentType(contentType);
 		if (!cookies.isEmpty()) {
 			headers.add(HttpHeaders.COOKIE, cookies.entrySet().stream().map(e -> e.getKey() + "=" + e.getValue()).collect(Collectors.joining("; ")));
 		}

@@ -22,7 +22,7 @@ public class EquipmentQueryRepository {
 
 	/** busy: 조회 기간에 묶여 있는 유닛 (UnitHolds.IN_PERIOD) */
 	private static final String EQUIPMENT_SQL = """
-		SELECT e.id, e.asset_no, e.name, e.model, e.maker, e.acquired_on, e.status,
+		SELECT e.id, e.asset_no, e.name, e.model, e.maker, e.acquired_on, e.status, e.image_path,
 		       c.id AS category_id, c.name AS category, c.icon AS category_icon,
 		       l.id AS location_id, l.name AS location,
 		       count(u.id) FILTER (WHERE u.condition <> 'LOST') AS qty,
@@ -107,7 +107,7 @@ public class EquipmentQueryRepository {
 	private EquipmentRow equipmentRow(ResultSet rs, int rowNum) throws SQLException {
 		return new EquipmentRow(
 			rs.getLong("id"), rs.getString("asset_no"), rs.getString("name"), rs.getString("model"), rs.getString("maker"),
-			rs.getObject("acquired_on", LocalDate.class), rs.getString("status"),
+			rs.getObject("acquired_on", LocalDate.class), rs.getString("status"), rs.getString("image_path"),
 			rs.getLong("category_id"), rs.getString("category"), rs.getString("category_icon"),
 			rs.getLong("location_id"), rs.getString("location"),
 			rs.getInt("qty"), rs.getInt("repair"), rs.getInt("busy"));

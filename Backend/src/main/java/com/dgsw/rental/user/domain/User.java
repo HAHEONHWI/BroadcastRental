@@ -103,6 +103,14 @@ public class User extends BaseTimeEntity {
 		status = UserStatus.REJECTED;
 	}
 
+	public void changeRole(Role role) {
+		this.role = role;
+	}
+
+	public void changeActive(boolean active) {
+		this.active = active;
+	}
+
 	public void recordLogin(OffsetDateTime at) {
 		this.lastLoginAt = at;
 	}

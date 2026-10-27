@@ -22,6 +22,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/equipments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 장비 수정
+         * @description qty 를 늘리면 유닛을 더한다. 줄이는 것은 유닛 분실 처리로
+         */
+        put: operations["update"];
+        post?: never;
+        /**
+         * 장비 삭제
+         * @description 대여·폐기 이력이 있으면 409 IN_USE (폐기 처리를 쓴다)
+         */
+        delete: operations["delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/reservations": {
         parameters: {
             query?: never;
@@ -142,6 +166,157 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/repairs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 수리 목록 (최근 100건) */
+        get: operations["repairs"];
+        put?: never;
+        /**
+         * 수리 접수
+         * @description 유닛이 수리중(REPAIR)이 된다
+         */
+        post: operations["addRepair"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/qr/reissue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * QR 재발급
+         * @description 선택한 장비의 모든 유닛 QR 값을 새로 만든다. 바뀐 유닛 수를 돌려준다
+         */
+        post: operations["reissueQr"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/locations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 보관장소 추가 */
+        post: operations["addLocation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/inspections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 점검 이력 (최근 100건) */
+        get: operations["inspections"];
+        put?: never;
+        /** 점검 등록 */
+        post: operations["addInspection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/equipments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 장비 등록
+         * @description 자산번호(EQ-올해-0001)는 자동. qty 만큼 유닛을 만든다
+         */
+        post: operations["create_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/equipments/{id}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 장비 사진 업로드
+         * @description JPG, PNG, WEBP, 5MB 이하
+         */
+        post: operations["image"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/disposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 폐기 목록 (최근 100건) */
+        get: operations["disposals"];
+        put?: never;
+        /** 폐기 요청 */
+        post: operations["requestDisposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 분류 추가 */
+        post: operations["addCategory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/users/{id}/reject": {
         parameters: {
             query?: never;
@@ -182,6 +357,26 @@ export interface paths {
         patch: operations["approve"];
         trace?: never;
     };
+    "/api/admin/units/{unitId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * 유닛 상태 변경
+         * @description NORMAL, REPAIR, LOST
+         */
+        patch: operations["unit"];
+        trace?: never;
+    };
     "/api/admin/reservations/{id}/{action}": {
         parameters: {
             query?: never;
@@ -200,6 +395,66 @@ export interface paths {
          * @description approve, reject, checkout, return, cancel. 허용되지 않는 상태 변경은 409 INVALID_STATE
          */
         patch: operations["handle"];
+        trace?: never;
+    };
+    "/api/admin/repairs/{id}/next": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * 수리 다음 단계
+         * @description 접수 → 진행중 → 완료. 완료하면 유닛이 정상으로 돌아온다
+         */
+        patch: operations["nextRepair"];
+        trace?: never;
+    };
+    "/api/admin/equipments/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * 장비 상태 변경
+         * @description AVAILABLE, UNAVAILABLE
+         */
+        patch: operations["status"];
+        trace?: never;
+    };
+    "/api/admin/disposals/{id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * 폐기 확정
+         * @description 진행 중인 대여가 있으면 409 IN_USE
+         */
+        patch: operations["confirmDisposal"];
         trace?: never;
     };
     "/api/reservations/me": {
@@ -370,6 +625,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/equipments/{id}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 장비 사진
+         * @description imageUrl 로 부른다. 사진이 없으면 404
+         */
+        get: operations["image_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/equipments/schedule": {
         parameters: {
             query?: never;
@@ -484,6 +759,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/qr/labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * QR 라벨
+         * @description 유닛마다 한 장. 화면에서 QR 이미지로 그려 인쇄한다
+         */
+        get: operations["qrLabels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/equipments/{id}/units": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 유닛 목록 */
+        get: operations["units"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/reservations/{id}": {
         parameters: {
             query?: never;
@@ -504,10 +816,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/locations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * 보관장소 삭제
+         * @description 보관 중인 장비가 있으면 409 IN_USE
+         */
+        delete: operations["deleteLocation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/categories/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * 분류 삭제
+         * @description 쓰는 장비가 있으면 409 IN_USE
+         */
+        delete: operations["deleteCategory"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        EquipmentSaveRequest: {
+            name: string;
+            model?: string;
+            maker?: string;
+            /** Format: int64 */
+            categoryId: number;
+            /** Format: int64 */
+            locationId: number;
+            /** Format: date */
+            acquiredOn?: string;
+            /** Format: int32 */
+            qty: number;
+        };
+        EquipmentResponse: {
+            /** Format: int64 */
+            id: number;
+            assetNo: string;
+            name: string;
+            model: string | null;
+            maker: string | null;
+            /** Format: int64 */
+            categoryId: number;
+            category: string;
+            categoryIcon: string;
+            /** Format: int64 */
+            locationId: number;
+            location: string;
+            /** Format: int32 */
+            qty: number;
+            /** Format: int32 */
+            avail: number;
+            /** Format: int32 */
+            rented: number;
+            /** Format: int32 */
+            repair: number;
+            /** @enum {string} */
+            status: "AVAILABLE" | "RENTED" | "REPAIR" | "UNAVAILABLE" | "DISPOSED";
+            /** Format: date */
+            acquiredOn: string | null;
+            imageUrl: string | null;
+        };
         ReservationItemRequest: {
             /** Format: int64 */
             equipmentId: number;
@@ -581,6 +974,42 @@ export interface components {
             departmentName: string | null;
             position: string | null;
         };
+        RepairRequest: {
+            /** Format: int64 */
+            unitId: number;
+            issue: string;
+            vendor?: string;
+            /** Format: date */
+            dueOn?: string;
+        };
+        QrReissueRequest: {
+            equipmentIds: number[];
+        };
+        LocationRequest: {
+            name: string;
+            building?: string;
+            managerName?: string;
+        };
+        InspectionRequest: {
+            /** Format: int64 */
+            equipmentId: number;
+            /** @enum {string} */
+            type: "REGULAR" | "ADHOC";
+            /** Format: date */
+            inspectedOn: string;
+            /** @enum {string} */
+            result: "OK" | "ISSUE" | "NEEDS_REPAIR";
+            memo?: string;
+        };
+        DisposalRequest: {
+            /** Format: int64 */
+            equipmentId: number;
+            reason: string;
+        };
+        CategoryRequest: {
+            name: string;
+            icon?: string;
+        };
         AdminUserResponse: {
             /** Format: int64 */
             id: number;
@@ -598,6 +1027,18 @@ export interface components {
             lastLoginAt: string | null;
             /** Format: date-time */
             createdAt: string;
+        };
+        UnitConditionRequest: {
+            /** @enum {string} */
+            condition: "NORMAL" | "REPAIR" | "LOST";
+        };
+        UnitResponse: {
+            /** Format: int64 */
+            id: number;
+            serialNo: string | null;
+            qrCode: string;
+            /** @enum {string} */
+            condition: "NORMAL" | "REPAIR" | "LOST";
         };
         AdminReservationResponse: {
             /** Format: int64 */
@@ -624,6 +1065,10 @@ export interface components {
             needsPostApproval: boolean;
             /** Format: date-time */
             createdAt: string;
+        };
+        EquipmentStatusRequest: {
+            /** @enum {string} */
+            status: "AVAILABLE" | "UNAVAILABLE";
         };
         PageResponseReservationResponse: {
             content: components["schemas"]["ReservationResponse"][];
@@ -690,33 +1135,6 @@ export interface components {
             end: string;
             items: components["schemas"]["ReservationItemResponse"][];
         };
-        EquipmentResponse: {
-            /** Format: int64 */
-            id: number;
-            assetNo: string;
-            name: string;
-            model: string | null;
-            maker: string | null;
-            /** Format: int64 */
-            categoryId: number;
-            category: string;
-            categoryIcon: string;
-            /** Format: int64 */
-            locationId: number;
-            location: string;
-            /** Format: int32 */
-            qty: number;
-            /** Format: int32 */
-            avail: number;
-            /** Format: int32 */
-            rented: number;
-            /** Format: int32 */
-            repair: number;
-            /** @enum {string} */
-            status: "AVAILABLE" | "RENTED" | "REPAIR" | "UNAVAILABLE" | "DISPOSED";
-            /** Format: date */
-            acquiredOn: string | null;
-        };
         ScheduleResponse: {
             /** Format: date */
             from: string;
@@ -775,6 +1193,63 @@ export interface components {
             /** Format: int64 */
             overdue: number;
         };
+        RepairResponse: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            equipmentId: number;
+            equipmentName: string;
+            /** Format: int64 */
+            unitId: number | null;
+            unitSerialNo: string | null;
+            issue: string;
+            vendor: string | null;
+            /** Format: date */
+            receivedOn: string;
+            /** Format: date */
+            dueOn: string | null;
+            /** @enum {string} */
+            stage: "RECEIVED" | "IN_PROGRESS" | "DONE";
+        };
+        QrLabelResponse: {
+            /** Format: int64 */
+            unitId: number;
+            /** Format: int64 */
+            equipmentId: number;
+            assetNo: string;
+            equipmentName: string;
+            location: string;
+            qrCode: string;
+        };
+        InspectionResponse: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            equipmentId: number;
+            equipmentName: string;
+            /** @enum {string} */
+            type: "REGULAR" | "ADHOC";
+            /** Format: date */
+            inspectedOn: string;
+            /** @enum {string} */
+            result: "OK" | "ISSUE" | "NEEDS_REPAIR";
+            memo: string | null;
+            inspector: string | null;
+        };
+        DisposalResponse: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            equipmentId: number;
+            equipmentName: string;
+            assetNo: string;
+            location: string;
+            reason: string;
+            /** Format: date */
+            requestedOn: string;
+            /** @enum {string} */
+            state: "REVIEW" | "DONE";
+        };
     };
     responses: never;
     parameters: never;
@@ -810,6 +1285,52 @@ export interface operations {
             header?: never;
             path: {
                 equipmentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EquipmentSaveRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentResponse"];
+                };
+            };
+        };
+    };
+    delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
             };
             cookie?: never;
         };
@@ -958,6 +1479,255 @@ export interface operations {
             };
         };
     };
+    repairs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RepairResponse"][];
+                };
+            };
+        };
+    };
+    addRepair: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RepairRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    reissueQr: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QrReissueRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        [key: string]: number;
+                    };
+                };
+            };
+        };
+    };
+    addLocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LocationRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    inspections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["InspectionResponse"][];
+                };
+            };
+        };
+    };
+    addInspection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InspectionRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    create_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EquipmentSaveRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentResponse"];
+                };
+            };
+        };
+    };
+    image: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentResponse"];
+                };
+            };
+        };
+    };
+    disposals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DisposalResponse"][];
+                };
+            };
+        };
+    };
+    requestDisposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DisposalRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    addCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CategoryRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     reject: {
         parameters: {
             query?: never;
@@ -1002,6 +1772,32 @@ export interface operations {
             };
         };
     };
+    unit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnitConditionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["UnitResponse"];
+                };
+            };
+        };
+    };
     handle: {
         parameters: {
             query?: never;
@@ -1022,6 +1818,76 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["AdminReservationResponse"];
                 };
+            };
+        };
+    };
+    nextRepair: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        [key: string]: string;
+                    };
+                };
+            };
+        };
+    };
+    status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EquipmentStatusRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentResponse"];
+                };
+            };
+        };
+    };
+    confirmDisposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -1219,6 +2085,28 @@ export interface operations {
             };
         };
     };
+    image_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
     schedule: {
         parameters: {
             query?: {
@@ -1351,6 +2239,50 @@ export interface operations {
             };
         };
     };
+    qrLabels: {
+        parameters: {
+            query: {
+                equipmentId: number[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["QrLabelResponse"][];
+                };
+            };
+        };
+    };
+    units: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["UnitResponse"][];
+                };
+            };
+        };
+    };
     cancel: {
         parameters: {
             query?: never;
@@ -1370,6 +2302,46 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["ReservationResponse"];
                 };
+            };
+        };
+    };
+    deleteLocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    deleteCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

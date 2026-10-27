@@ -24,7 +24,9 @@ public record EquipmentResponse(
 	int rented,
 	int repair,
 	EquipmentState status,
-	@Schema(nullable = true) LocalDate acquiredOn
+	@Schema(nullable = true) LocalDate acquiredOn,
+	/** 사진 주소. 사진을 바꾸면 v 값이 바뀐다 */
+	@Schema(nullable = true) String imageUrl
 ) {
 
 	public static EquipmentResponse from(EquipmentRow r) {
@@ -43,6 +45,14 @@ public record EquipmentResponse(
 		}
 		int avail = state == EquipmentState.AVAILABLE ? normal - r.busy() : 0;
 		return new EquipmentResponse(r.id(), r.assetNo(), r.name(), r.model(), r.maker(), r.categoryId(), r.category(),
-			r.categoryIcon(), r.locationId(), r.location(), r.qty(), avail, r.busy(), r.repair(), state, r.acquiredOn());
+			r.categoryIcon(), r.locationId(), r.location(), r.qty(), avail, r.busy(), r.repair(), state, r.acquiredOn(), imageUrl(r));
+	}
+
+	private static String imageUrl(EquipmentRow r) {
+		if (r.imagePath() == null) {
+			return null;
+		}
+		String file = r.imagePath().substring(r.imagePath().lastIndexOf('/') + 1);
+		return "/api/equipments/%d/image?v=%s".formatted(r.id(), file.substring(0, Math.min(8, file.length())));
 	}
 }

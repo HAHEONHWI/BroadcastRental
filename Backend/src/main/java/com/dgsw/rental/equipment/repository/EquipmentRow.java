@@ -7,7 +7,7 @@ import java.time.LocalDate;
  * busy 는 조회 기간에 묶여 있는(UnitHolds.IN_PERIOD) 정상 유닛 수
  */
 public record EquipmentRow(
-	Long id, String assetNo, String name, String model, String maker, LocalDate acquiredOn, String status,
+	Long id, String assetNo, String name, String model, String maker, LocalDate acquiredOn, String status, String imagePath,
 	Long categoryId, String category, String categoryIcon, Long locationId, String location,
 	int qty, int repair, int busy
 ) {
