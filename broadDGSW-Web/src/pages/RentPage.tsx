@@ -22,7 +22,7 @@ interface CartItem {
 }
 
 export function RentPage() {
-  const { user, openModal } = useApp()
+  const { user, ready, openModal } = useApp()
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const { data: equipment = [] } = useEquipmentList()
@@ -47,6 +47,7 @@ export function RentPage() {
     setParams(params, { replace: true })
   }, [params, setParams, equipment])
 
+  if (!ready) return null
   if (!user) {
     return (
       <>
@@ -125,7 +126,7 @@ export function RentPage() {
 
   const summary: [string, string][] = [
     ['신청자', `${user.name} (${user.loginId})`],
-    ['소속', `${user.dept}${user.position ? ` · ${user.position}` : ''}`],
+    ['소속', `${user.departmentName ?? '-'}${user.position ? ` · ${user.position}` : ''}`],
     ['대여 구분', RT.label],
     ['장비 · 수량', cartV.map((c) => `${c.eq.name} ×${c.qty}`).join(', ')],
     ['대여 기간', `${dot(form.start)} – ${dot(form.end)} (${days}일)`],
@@ -234,7 +235,7 @@ export function RentPage() {
           <h4 className="m-0 text-[clamp(20px,2vw,24px)] font-bold">대여신청서 작성</h4>
           <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-3">
             <div className="field"><label>신청자</label><input className="input" value={`${user.name} (${user.loginId})`} readOnly /></div>
-            <div className="field"><label>소속</label><input className="input" value={user.dept} readOnly /></div>
+            <div className="field"><label>소속</label><input className="input" value={user.departmentName ?? '-'} readOnly /></div>
           </div>
           <div className="field">
             <label>장비 · 수량</label>

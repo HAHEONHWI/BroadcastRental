@@ -4,7 +4,8 @@ import { useApp } from '../auth/AppContext'
 
 /** 관리자가 아니면 홈으로 보낸다. 실제 권한 검사는 백엔드가 한다. */
 export function AdminOnly({ children }: { children: ReactNode }) {
-  const { user } = useApp()
+  const { user, ready } = useApp()
+  if (!ready) return null
   if (user?.role !== 'ADMIN') return <Navigate to="/" replace />
   return <>{children}</>
 }

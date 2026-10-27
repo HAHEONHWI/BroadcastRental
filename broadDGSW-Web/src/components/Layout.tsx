@@ -157,7 +157,7 @@ function Drawer({ onClose }: { onClose: () => void }) {
           <div className="flex flex-col">
             <span className="text-base font-semibold">{user.name}</span>
             <span className="text-[13px] text-n-500">
-              {user.dept}
+              {user.departmentName ?? (user.role === 'ADMIN' ? '관리자' : '')}
               {user.position ? ` · ${user.position}` : ''}
             </span>
           </div>
@@ -179,7 +179,7 @@ function Drawer({ onClose }: { onClose: () => void }) {
       ))}
       <div className="mt-4">
         {user ? (
-          <button className="btn btn-secondary" onClick={() => { logout(); onClose() }}>
+          <button className="btn btn-secondary" onClick={() => { void logout(); onClose() }}>
             <SignOut size={16} />
             로그아웃
           </button>

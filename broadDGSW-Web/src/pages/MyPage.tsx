@@ -20,7 +20,7 @@ function Info() {
   const fields: [string, string][] = [
     ['이름', user.name],
     ['아이디', user.loginId],
-    ['소속', user.dept],
+    ['소속', user.departmentName ?? '-'],
     ['세부 직위', user.position ?? '-'],
   ]
   return (
@@ -29,7 +29,7 @@ function Info() {
         <span className="grid h-16 w-16 place-items-center rounded-full bg-accent-800 text-[22px] text-[var(--color-accent-200)]">{user.name.slice(0, 1)}</span>
         <div className="flex flex-col gap-0.5">
           <span className="text-xl font-medium">{user.name}</span>
-          <span className="text-sm text-n-300">{user.dept}{user.position ? ` · ${user.position}` : ''}</span>
+          <span className="text-sm text-n-300">{user.departmentName ?? '-'}{user.position ? ` · ${user.position}` : ''}</span>
         </div>
         <span className="tag tag-outline self-start">{user.role === 'ADMIN' ? '관리자' : '유저'}</span>
         <div className="grid grid-cols-3 gap-2 pt-1.5">
@@ -45,7 +45,7 @@ function Info() {
           ))}
         </div>
         <span className="text-[13px] text-n-500">소속과 직위를 바꾸려면 관리자에게 요청하세요.</span>
-        <button className="btn btn-secondary self-start" onClick={() => { logout(); navigate('/') }}>
+        <button className="btn btn-secondary self-start" onClick={() => { void logout(); navigate('/') }}>
           <SignOut />
           로그아웃
         </button>
@@ -151,9 +151,10 @@ function Favorites() {
 }
 
 export function MyPage() {
-  const { user, openModal } = useApp()
+  const { user, ready, openModal } = useApp()
   const [params, setParams] = useSearchParams()
   const tab = (params.get('tab') as Tab) ?? 'info'
+  if (!ready) return null
   if (!user) {
     return (
       <>

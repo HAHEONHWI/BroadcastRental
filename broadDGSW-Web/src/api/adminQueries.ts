@@ -6,6 +6,8 @@ export const useMembers = () => useQuery({ queryKey: ['admin', 'members'], query
 export const useInspections = () => useQuery({ queryKey: ['admin', 'inspections'], queryFn: adminApi.inspections })
 export const useRepairs = () => useQuery({ queryKey: ['admin', 'repairs'], queryFn: adminApi.repairs })
 export const useDisposals = () => useQuery({ queryKey: ['admin', 'disposals'], queryFn: adminApi.disposals })
+/** 부서 관리 화면은 3단계까지 목 데이터를 쓴다. 회원가입 화면은 실제 API(useDepartments) */
+export const useAdminDepartments = () => useQuery({ queryKey: ['admin', 'departments'], queryFn: adminApi.departments })
 export const useAuditLogs = () => useQuery({ queryKey: ['admin', 'logs'], queryFn: adminApi.auditLogs })
 export const useLocationDetails = () => useQuery({ queryKey: ['locations', 'detail'], queryFn: api.locationDetails })
 

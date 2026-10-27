@@ -1,3 +1,8 @@
+import type { components } from './schema'
+
+/** 백엔드 명세에서 생성한 타입. 실제 API로 옮긴 기능은 여기서 가져다 쓴다. */
+type Schemas = components['schemas']
+
 // 화면에서 쓰는 타입. 백엔드 Swagger 명세가 나오면 openapi-typescript 생성 타입으로 바꾼다.
 
 export type Role = 'USER' | 'ADMIN'
@@ -56,19 +61,10 @@ export interface Category {
 }
 
 /** 부서 트리. 하위 부서가 있는 부서는 하위 부서와 세부 직위를 고른다. */
-export interface Department {
-  id: string
-  name: string
-  children?: Department[]
-}
+export type Department = Schemas['DepartmentResponse']
 
-export interface User {
-  loginId: string
-  name: string
-  role: Role
-  dept: string
-  position?: string
-}
+/** 로그인한 사용자 (GET /api/me). departmentName 은 "방송부 2학년부" 같은 전체 이름 */
+export type User = Schemas['MeResponse']
 
 export type RentType = '일반' | '긴급'
 
@@ -140,11 +136,4 @@ export interface AuditLog {
   ip: string
 }
 
-export interface SignupRequest {
-  name: string
-  loginId: string
-  email?: string
-  password: string
-  departmentId: string
-  position?: string
-}
+export type SignupRequest = Schemas['SignupRequest']

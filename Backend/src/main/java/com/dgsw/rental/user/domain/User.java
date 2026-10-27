@@ -70,4 +70,23 @@ public class User extends BaseTimeEntity {
 		u.active = true;
 		return u;
 	}
+
+	/** 회원가입. 관리자가 승인하기 전까지 PENDING 이라 로그인할 수 없다 */
+	public static User signup(String loginId, String passwordHash, String name, String email, Department department, String position) {
+		User u = new User();
+		u.loginId = loginId;
+		u.passwordHash = passwordHash;
+		u.name = name;
+		u.email = email;
+		u.department = department;
+		u.position = position;
+		u.role = Role.USER;
+		u.status = UserStatus.PENDING;
+		u.active = true;
+		return u;
+	}
+
+	public void recordLogin(OffsetDateTime at) {
+		this.lastLoginAt = at;
+	}
 }

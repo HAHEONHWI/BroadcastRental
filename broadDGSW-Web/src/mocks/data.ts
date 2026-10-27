@@ -5,22 +5,23 @@ export const MOCK_TODAY = '2026-09-29'
 
 export const ORG_NAME = '입학정보부'
 
+/** 관리자 부서 화면용 목 데이터. id는 백엔드 시드(V4)와 같다 */
 export const DEPARTMENTS: Department[] = [
-  { id: 'teacher', name: '교사' },
+  { id: 1, name: '교사', children: [] },
   {
-    id: 'broadcast',
+    id: 2,
     name: '방송부',
     children: [
-      { id: 'broadcast-1', name: '1학년부' },
-      { id: 'broadcast-2', name: '2학년부' },
+      { id: 4, name: '1학년부', children: [] },
+      { id: 5, name: '2학년부', children: [] },
     ],
   },
   {
-    id: 'promotion',
+    id: 3,
     name: '입학홍보부',
     children: [
-      { id: 'promotion-1', name: '1학년부' },
-      { id: 'promotion-2', name: '2학년부' },
+      { id: 6, name: '1학년부', children: [] },
+      { id: 7, name: '2학년부', children: [] },
     ],
   },
 ]

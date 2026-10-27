@@ -15,20 +15,16 @@ import type {
   User,
 } from './types'
 
+import { ApiError, http, unwrap } from './http'
+
+export { ApiError }
+
 /*
- * 지금은 목 데이터로 동작하는 API 계층.
- * 백엔드가 준비되면 함수 안쪽만 openapi-fetch 호출로 바꾸고, 화면 코드는 그대로 둔다.
+ * 화면이 쓰는 API 계층. 인증(가입·로그인·내 정보·부서 목록)은 실제 백엔드를 부르고,
+ * 나머지는 아직 목 데이터로 동작한다. 백엔드가 준비되는 대로 함수 안쪽만 http 호출로 바꾼다.
  */
 
 const wait = <T,>(value: T, ms = 120) => new Promise<T>((resolve) => setTimeout(() => resolve(value), ms))
-
-export class ApiError extends Error {
-  readonly code: string
-  constructor(code: string, message: string) {
-    super(message)
-    this.code = code
-  }
-}
 
 // 목 저장소: 화면끼리 같은 데이터를 보도록 한 곳에서 바꾼다
 const db = {
@@ -70,25 +66,20 @@ const TRANSITIONS: Record<string, { from: RentalStatus[]; to: RentalStatus }> = 
 }
 
 export const api = {
-  login: async (loginId: string, password: string): Promise<User> => {
-    if (!loginId || !password) throw new ApiError('INVALID_INPUT', '아이디와 비밀번호를 입력하세요.')
-    const member = db.members.find((m) => m.loginId === loginId)
-    if (loginId === 'pending' || member?.status === 'PENDING') throw new ApiError('USER_PENDING', '관리자 승인 대기 중인 계정입니다.')
-    if (loginId === 'rejected' || member?.status === 'REJECTED') throw new ApiError('USER_REJECTED', '가입이 거절된 계정입니다. 방송실에 문의하세요.')
-    const role: Role = loginId === 'admin' ? 'ADMIN' : (member?.role ?? 'USER')
-    return wait({ loginId, name: member?.name ?? '김지훈', role, dept: member?.dept ?? '방송부 2학년부', position: member?.position ?? '장비 담당' })
+  login: (loginId: string, password: string): Promise<User> =>
+    unwrap(http.POST('/api/auth/login', { body: { loginId, password } })),
+  logout: () => unwrap(http.POST('/api/auth/logout')),
+  /** 로그인 안 했으면 null */
+  me: async (): Promise<User | null> => {
+    try {
+      return await unwrap(http.GET('/api/me'))
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) return null
+      throw err
+    }
   },
-  signup: async (req: SignupRequest): Promise<void> => {
-    if (!req.name || !req.loginId || !req.password || !req.departmentId)
-      throw new ApiError('INVALID_INPUT', '필수 항목을 모두 입력하세요.')
-    if (db.members.some((m) => m.loginId === req.loginId)) throw new ApiError('DUPLICATE_LOGIN_ID', '이미 사용 중인 아이디입니다.')
-    const parent = db.departments.find((d) => d.id === req.departmentId || d.children?.some((c) => c.id === req.departmentId))
-    const child = parent?.children?.find((c) => c.id === req.departmentId)
-    db.members.push({ loginId: req.loginId, name: req.name, dept: child ? `${parent!.name} ${child.name}` : (parent?.name ?? ''), position: req.position, role: 'USER', status: 'PENDING', active: false, lastLogin: '-', signedUpAt: MOCK_TODAY })
-    return wait(undefined)
-  },
-
-  departments: () => wait(structuredClone(db.departments)),
+  signup: (req: SignupRequest) => unwrap(http.POST('/api/auth/signup', { body: req })),
+  departments: () => unwrap(http.GET('/api/departments')),
   categories: () => wait([...db.categories]),
   locations: () => wait(db.locations.map((l) => l.name)),
   locationDetails: () => wait([...db.locations]),
@@ -250,27 +241,28 @@ export const adminApi = {
     m.active = !m.active
     return wait(undefined)
   },
-  addDepartment: async ({ name, parentId }: { name: string; parentId?: string }) => {
-    const id = `dept-${seq++}`
+  departments: () => wait(structuredClone(db.departments)),
+  addDepartment: async ({ name, parentId }: { name: string; parentId?: number }) => {
+    const id = 100 + seq++
     if (parentId) {
       const parent = findOr404(db.departments, (d) => d.id === parentId, '부서')
-      parent.children = [...(parent.children ?? []), { id, name }]
-    } else db.departments.push({ id, name })
+      parent.children = [...parent.children, { id, name, children: [] }]
+    } else db.departments.push({ id, name, children: [] })
     return wait(undefined)
   },
-  deleteDepartment: async (id: string) => {
+  deleteDepartment: async (id: number) => {
     const label = (d: Department, parent?: Department) => (parent ? `${parent.name} ${d.name}` : d.name)
     for (const d of db.departments) {
       if (d.id === id) {
-        if (d.children?.length) throw new ApiError('IN_USE', '하위 부서를 먼저 삭제하세요.')
+        if (d.children.length) throw new ApiError('IN_USE', '하위 부서를 먼저 삭제하세요.')
         if (db.members.some((m) => m.dept === label(d))) throw new ApiError('IN_USE', '소속 유저가 있어 삭제할 수 없습니다.')
         db.departments = db.departments.filter((x) => x.id !== id)
         return wait(undefined)
       }
-      const child = d.children?.find((c) => c.id === id)
+      const child = d.children.find((c) => c.id === id)
       if (child) {
         if (db.members.some((m) => m.dept === label(child, d))) throw new ApiError('IN_USE', '소속 유저가 있어 삭제할 수 없습니다.')
-        d.children = d.children!.filter((c) => c.id !== id)
+        d.children = d.children.filter((c) => c.id !== id)
         return wait(undefined)
       }
     }

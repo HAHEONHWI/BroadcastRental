@@ -39,7 +39,7 @@ public class SecurityConfig {
 			.addFilterAfter(new CsrfCookieFilter(), BasicAuthenticationFilter.class)
 			.authorizeHttpRequests(auth -> auth
 				.requestMatchers("/api/docs/**", "/api/swagger-ui/**", "/swagger-ui/**", "/actuator/health").permitAll()
-				.requestMatchers(HttpMethod.POST, "/api/auth/signup", "/api/auth/login").permitAll()
+				.requestMatchers(HttpMethod.POST, "/api/auth/signup", "/api/auth/login", "/api/auth/logout").permitAll()
 				.requestMatchers(HttpMethod.GET, PUBLIC_GET).permitAll()
 				.requestMatchers("/api/admin/**").hasRole("ADMIN")
 				.anyRequest().authenticated())
@@ -48,7 +48,7 @@ public class SecurityConfig {
 				.accessDeniedHandler((req, res, ex) -> writeProblem(res, ErrorCode.FORBIDDEN)))
 			// API 서버라 로그인 후 원래 페이지로 돌려보낼 일이 없다. 끄지 않으면 비로그인 요청마다 세션이 생긴다
 			.requestCache(cache -> cache.requestCache(new NullRequestCache()))
-			// 로그인·로그아웃은 2단계에서 /api/auth 컨트롤러로 만든다
+			// 로그인·로그아웃은 AuthController가 직접 세션에 SecurityContext를 저장·삭제한다
 			.formLogin(AbstractHttpConfigurer::disable)
 			.httpBasic(AbstractHttpConfigurer::disable)
 			.logout(AbstractHttpConfigurer::disable);

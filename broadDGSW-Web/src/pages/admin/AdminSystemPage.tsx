@@ -2,8 +2,7 @@ import { Buildings, Check, MagnifyingGlass, Minus, Plus, Trash, TreeStructure, U
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { adminApi } from '../../api/client'
-import { useAdminAction, useAuditLogs, useMembers } from '../../api/adminQueries'
-import { useDepartments } from '../../api/queries'
+import { useAdminAction, useAdminDepartments, useAuditLogs, useMembers } from '../../api/adminQueries'
 import type { Member, Role } from '../../api/types'
 import { useApp } from '../../auth/AppContext'
 import { AdminOnly, Panel, Switch, TableBox } from '../../components/admin'
@@ -86,13 +85,13 @@ function UsersTab() {
 }
 
 function OrgTab() {
-  const { data: departments = [] } = useDepartments()
+  const { data: departments = [] } = useAdminDepartments()
   const { data: members = [] } = useMembers()
   const [name, setName] = useState('')
   const [parentId, setParentId] = useState('')
   const add = useAdminAction(adminApi.addDepartment, '부서를 추가했습니다')
   const del = useAdminAction(adminApi.deleteDepartment, '부서를 삭제했습니다')
-  const row = (id: string, label: string, full: string, depth: number) => (
+  const row = (id: number, label: string, full: string, depth: number) => (
     <div key={id} className="flex items-center gap-2.5 py-[9px] shadow-[inset_0_-1px_0_var(--color-divider)]" style={{ paddingLeft: depth * 28 }}>
       {depth === 0 ? <Buildings size={17} color="var(--color-accent)" /> : <TreeStructure size={17} color="var(--color-accent)" />}
       <span className="flex-1 text-[15px]" style={{ fontWeight: depth === 0 ? 600 : 400 }}>{label}</span>
@@ -103,7 +102,7 @@ function OrgTab() {
   return (
     <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,340px),1fr))] items-start gap-4">
       <Panel title={ORG_NAME}>
-        {departments.map((d) => [row(d.id, d.name, d.name, 0), ...(d.children ?? []).map((c) => row(c.id, c.name, `${d.name} ${c.name}`, 1))])}
+        {departments.map((d) => [row(d.id, d.name, d.name, 0), ...d.children.map((c) => row(c.id, c.name, `${d.name} ${c.name}`, 1))])}
       </Panel>
       <Panel title="부서 추가">
         <p className="m-0 text-sm text-n-400">하위 부서가 있는 부서는 회원가입 때 하위 부서와 세부 직위를 함께 입력받습니다.</p>
@@ -114,7 +113,7 @@ function OrgTab() {
           </select>
         </div>
         <div className="field"><label htmlFor="org-name">부서 이름</label><input id="org-name" className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="예: 3학년부" /></div>
-        <button className="btn btn-primary self-start" disabled={!name.trim()} onClick={() => add.mutate({ name: name.trim(), parentId: parentId || undefined }, { onSuccess: () => setName('') })}><Plus />추가</button>
+        <button className="btn btn-primary self-start" disabled={!name.trim()} onClick={() => add.mutate({ name: name.trim(), parentId: parentId ? Number(parentId) : undefined }, { onSuccess: () => setName('') })}><Plus />추가</button>
       </Panel>
     </div>
   )
