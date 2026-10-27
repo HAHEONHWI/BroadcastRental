@@ -49,6 +49,7 @@ public class AdminReservationService {
 	private final ReservationQueryRepository reservationQueryRepository;
 	private final AuditLogger auditLogger;
 	private final NotificationService notificationService;
+	private final StockAlert stockAlert;
 
 	public PageResponse<AdminReservationResponse> list(List<ReservationStatus> statuses, int page, int size) {
 		List<AdminReservationResponse> content = reservationQueryRepository.findForAdmin(statuses, page, size);
@@ -75,7 +76,11 @@ public class AdminReservationService {
 		}
 		reservationRepository.flush();
 		auditLogger.log(adminId, "대여", "%s %s".formatted(r.getRentalNo(), action.label));
-		return reservationQueryRepository.findForAdmin(id);
+		AdminReservationResponse result = reservationQueryRepository.findForAdmin(id);
+		if (action == Action.APPROVE) {
+			stockAlert.checkAfterBooking(result.items());
+		}
+		return result;
 	}
 
 	/** 연체자에게 반납 독촉 알림 */

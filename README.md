@@ -39,6 +39,13 @@ cd Backend && ./gradlew test            # Docker가 켜져 있어야 함 (Testco
 cd broadDGSW-Web && npm run lint && npm run build
 ```
 
+화면 흐름 E2E(가입 → 승인 → 대여 신청 → 승인 → 출고 → 반납)는 DB와 백엔드를 띄운 상태에서 실행합니다. 로컬 DB에 테스트 계정과 대여 기록이 남습니다.
+
+```bash
+cd broadDGSW-Web && npx playwright install chromium   # 처음 한 번
+npm run test:e2e
+```
+
 ## 배포
 
 ```bash

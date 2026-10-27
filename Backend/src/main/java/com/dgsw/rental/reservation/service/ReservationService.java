@@ -39,6 +39,7 @@ public class ReservationService {
 	private final ReservationRepository reservationRepository;
 	private final ReservationQueryRepository reservationQueryRepository;
 	private final NotificationService notificationService;
+	private final StockAlert stockAlert;
 
 	/** 기간 규칙을 확인하고, 장비마다 그 기간에 비어 있는 유닛을 배정한다. 모자라면 409 RESERVATION_CONFLICT */
 	@Transactional
@@ -75,6 +76,8 @@ public class ReservationService {
 		ReservationResponse created = reservationQueryRepository.findById(reservation.getId());
 		if (req.type() == ReservationType.NORMAL) {
 			notificationService.send(NotifyKind.APPROVAL_REQUEST, "[승인 요청] %s 대여 신청이 들어왔습니다. (%s ~ %s)".formatted(rentalNo, req.start(), req.end()));
+		} else {
+			stockAlert.checkAfterBooking(created.items());
 		}
 		return created;
 	}
