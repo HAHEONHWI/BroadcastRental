@@ -56,8 +56,9 @@ function Header({ onMenu, drawerOpen }: { onMenu: () => void; drawerOpen: boolea
   const isMobile = useIsMobile()
   const navigate = useNavigate()
   const { pathname } = useLocation()
-  const [adminOpen, setAdminOpen] = useState(false)
-  useEffect(() => setAdminOpen(false), [pathname])
+  // 메뉴를 연 페이지를 기억해 두면 다른 페이지로 가는 순간 저절로 닫힌다
+  const [adminOpenAt, setAdminOpenAt] = useState<string | null>(null)
+  const adminOpen = adminOpenAt === pathname
 
   const linkColor = (to: string) => (isCurrent(pathname, to) ? 'var(--color-accent)' : 'var(--color-text)')
 
@@ -77,7 +78,7 @@ function Header({ onMenu, drawerOpen }: { onMenu: () => void; drawerOpen: boolea
             ))}
             {user?.role === 'ADMIN' && (
               <div className="relative">
-                <button onClick={() => setAdminOpen(!adminOpen)} className="flex cursor-pointer items-center gap-1 border-0 bg-transparent py-1.5 font-[inherit] text-[clamp(16px,1.2vw,16px)] whitespace-nowrap hover:text-accent" style={{ color: pathname.startsWith('/admin') ? 'var(--color-accent)' : 'var(--color-text)' }}>
+                <button onClick={() => setAdminOpenAt(adminOpen ? null : pathname)} className="flex cursor-pointer items-center gap-1 border-0 bg-transparent py-1.5 font-[inherit] text-[clamp(16px,1.2vw,16px)] whitespace-nowrap hover:text-accent" style={{ color: pathname.startsWith('/admin') ? 'var(--color-accent)' : 'var(--color-text)' }}>
                   관리
                   <CaretDown size={15} />
                 </button>
@@ -248,10 +249,11 @@ function Toast() {
 
 export function Layout() {
   const isMobile = useIsMobile()
-  const [drawer, setDrawer] = useState(false)
   const { pathname } = useLocation()
+  const [drawerAt, setDrawerAt] = useState<string | null>(null)
+  const drawer = drawerAt === pathname
+  const setDrawer = (open: boolean) => setDrawerAt(open ? pathname : null)
   useEffect(() => {
-    setDrawer(false)
     window.scrollTo(0, 0)
   }, [pathname])
 

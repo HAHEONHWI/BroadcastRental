@@ -2,10 +2,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createBrowserRouter, RouterProvider } from 'react-router'
 import { AppProvider } from './auth/AppContext'
 import { Layout } from './components/Layout'
-import { AdminEquipmentPage } from './pages/admin/AdminEquipmentPage'
-import { AdminRentalsPage } from './pages/admin/AdminRentalsPage'
-import { AdminStatsPage } from './pages/admin/AdminStatsPage'
-import { AdminSystemPage } from './pages/admin/AdminSystemPage'
 import { EquipmentDetailPage } from './pages/EquipmentDetailPage'
 import { EquipmentPage } from './pages/EquipmentPage'
 import { HomePage } from './pages/HomePage'
@@ -23,10 +19,11 @@ const router = createBrowserRouter([
       { path: 'equipment/:id', element: <EquipmentDetailPage /> },
       { path: 'rent', element: <RentPage /> },
       { path: 'my', element: <MyPage /> },
-      { path: 'admin/equipment', element: <AdminEquipmentPage /> },
-      { path: 'admin/rentals', element: <AdminRentalsPage /> },
-      { path: 'admin/stats', element: <AdminStatsPage /> },
-      { path: 'admin/system', element: <AdminSystemPage /> },
+      // 관리자 화면은 관리자만 쓰므로 들어갈 때 따로 받는다
+      { path: 'admin/equipment', lazy: () => import('./pages/admin/AdminEquipmentPage').then((m) => ({ Component: m.AdminEquipmentPage })) },
+      { path: 'admin/rentals', lazy: () => import('./pages/admin/AdminRentalsPage').then((m) => ({ Component: m.AdminRentalsPage })) },
+      { path: 'admin/stats', lazy: () => import('./pages/admin/AdminStatsPage').then((m) => ({ Component: m.AdminStatsPage })) },
+      { path: 'admin/system', lazy: () => import('./pages/admin/AdminSystemPage').then((m) => ({ Component: m.AdminSystemPage })) },
       { path: '*', element: <HomePage /> },
     ],
   },
