@@ -2,7 +2,7 @@ import { ArrowCounterClockwise, CaretRight, Heart, ListBullets, MagnifyingGlass,
 import { useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { today } from '../api/client'
-import { useAllRentals, useCategories, useEquipmentList, useFavorites, useLocations, useToggleFavorite } from '../api/queries'
+import { useCategories, useEquipmentList, useFavorites, useLocations, useSchedule, useToggleFavorite } from '../api/queries'
 import type { Equipment, EquipmentStatus } from '../api/types'
 import { useApp } from '../auth/AppContext'
 import { CategoryIcon } from '../components/CategoryIcon'
@@ -16,15 +16,16 @@ const STATUSES: EquipmentStatus[] = ['대여가능', '대여중', '수리중', '
 /** 하트 버튼: 로그인하지 않았으면 로그인 창을 연다 */
 export function useFavoriteToggle() {
   const { user, openModal } = useApp()
-  const { data: favs = [] } = useFavorites()
+  const { data: favs = [] } = useFavorites(!!user)
   const toggle = useToggleFavorite()
+  const isFav = (id: number) => !!user && favs.includes(id)
   return {
-    isFav: (id: string) => !!user && favs.includes(id),
-    toggle: (id: string) => (user ? toggle.mutate(id) : openModal('login')),
+    isFav,
+    toggle: (id: number) => (user ? toggle.mutate({ id, on: isFav(id) }) : openModal('login')),
   }
 }
 
-function FavButton({ id, size = 16 }: { id: string; size?: number }) {
+function FavButton({ id, size = 16 }: { id: number; size?: number }) {
   const fav = useFavoriteToggle()
   const on = fav.isFav(id)
   return (
@@ -46,7 +47,7 @@ function useFiltered(list: Equipment[]) {
   const q = f.q.trim().toLowerCase()
   const rows = list.filter(
     (e) =>
-      (!q || e.name.toLowerCase().includes(q) || e.id.toLowerCase().includes(q)) &&
+      (!q || e.name.toLowerCase().includes(q) || e.assetNo.toLowerCase().includes(q)) &&
       (f.cat === '전체' || e.category === f.cat) &&
       (f.loc === '전체' || e.location === f.loc) &&
       (f.status === '전체' || e.status === f.status),
@@ -113,7 +114,7 @@ function DesktopList({ list }: { list: Equipment[] }) {
                 <button onClick={() => navigate(`/equipment/${e.id}`)} className="cursor-pointer border-0 bg-transparent p-0 text-left font-[inherit] text-[clamp(18px,1.6vw,21px)] font-bold tracking-[-0.02em] text-ink hover:text-accent">
                   {e.name}
                 </button>
-                <span className="text-[13px] text-n-500">{e.id} · {e.category}</span>
+                <span className="text-[13px] text-n-500">{e.assetNo} · {e.category}</span>
                 <div className="mt-auto flex justify-between gap-2 pt-1 text-[13px] text-n-400">
                   <span className="flex min-w-0 items-center gap-1"><MapPin />{e.location}</span>
                   <span className="flex-none whitespace-nowrap">가능 <b className="font-medium text-ink">{e.avail}</b> / {e.qty}</span>
@@ -131,7 +132,7 @@ function DesktopList({ list }: { list: Equipment[] }) {
             <tbody>
               {rows.map((e) => (
                 <tr key={e.id}>
-                  <td className="text-sm text-n-400">{e.id}</td>
+                  <td className="text-sm text-n-400">{e.assetNo}</td>
                   <td>
                     <button onClick={() => navigate(`/equipment/${e.id}`)} className="flex cursor-pointer items-center gap-2 border-0 bg-transparent p-0 font-[inherit] text-ink hover:text-accent">
                       <CategoryIcon category={e.category} color="var(--color-neutral-500)" />
@@ -207,8 +208,8 @@ function MobileList({ list }: { list: Equipment[] }) {
 
 function Schedule({ list }: { list: Equipment[] }) {
   const navigate = useNavigate()
-  const { data: rentals = [] } = useAllRentals()
   const days = nextDays(today(), 21)
+  const { data: schedule } = useSchedule(days[0].date, days.length)
   return (
     <>
       <div className="flex flex-wrap gap-3.5 text-[13px] text-n-400">
@@ -239,8 +240,8 @@ function Schedule({ list }: { list: Equipment[] }) {
                 <td className="sticky left-0 bg-surface pr-2.5 whitespace-nowrap">
                   <button onClick={() => navigate(`/equipment/${e.id}`)} className="cursor-pointer border-0 bg-transparent p-0 font-[inherit] text-ink hover:text-accent">{e.name}</button>
                 </td>
-                {days.map((d) => {
-                  const { state, booked } = dayState(e, rentals, d)
+                {days.map((d, i) => {
+                  const { state, booked } = dayState(e, schedule?.booked.get(e.id)?.[i] ?? 0, d)
                   return <td key={d.date} title={`${d.date} · 예약 ${booked}/${e.qty}`} className="h-[26px] rounded" style={{ background: DAY_BG[state] }} />
                 })}
               </tr>

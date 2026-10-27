@@ -20,8 +20,30 @@ export type RentalStatus =
   | '취소'
   | '반려'
 
+/** 장비 조회 화면용 장비. GET /api/equipments 응답을 화면 상태(한글)로 바꾼 것 */
 export interface Equipment {
-  id: string // 자산번호
+  id: number
+  assetNo: string
+  name: string
+  model: string
+  maker: string
+  category: string
+  location: string
+  /** 보유 수량(분실 제외) */
+  qty: number
+  /** 지금 빌릴 수 있는 수량 */
+  avail: number
+  /** 지금 대여·예약된 수량 */
+  rented: number
+  status: EquipmentStatus
+  /** 취득일 (없으면 빈 문자열) */
+  acquiredAt: string
+  imageUrl?: string
+}
+
+/** 관리자 장비 화면용 목 타입 (id 는 자산번호). 3단계에서 관리자 API 타입으로 바꾼다 */
+export interface AdminEquipment {
+  id: string
   name: string
   model: string
   maker: string
@@ -31,13 +53,22 @@ export interface Equipment {
   avail: number
   status: EquipmentStatus
   acquiredAt: string
-  hasImage?: boolean
+  imageUrl?: string
 }
+
+/** 날짜별 예약 수량. booked[equipmentId][i] 는 from + i 일에 예약된 수량 */
+export interface Schedule {
+  from: string
+  booked: Map<number, number[]>
+}
+
+export type HomeSummary = Schemas['HomeSummaryResponse']
 
 export interface Rental {
   id: string
   user: string
   dept: string
+  /** 자산번호 */
   equipmentId: string
   equipmentName: string
   qty: number
@@ -49,6 +80,7 @@ export interface Rental {
 }
 
 export interface Notice {
+  id: number
   tag: string
   title: string
   date: string
@@ -70,7 +102,7 @@ export type RentType = '일반' | '긴급'
 
 export interface RentRequest {
   type: RentType
-  items: { equipmentId: string; qty: number }[]
+  items: { equipmentId: number; qty: number }[]
   start: string
   end: string
   purpose: string

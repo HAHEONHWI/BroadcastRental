@@ -4,6 +4,24 @@
  */
 
 export interface paths {
+    "/api/favorites/{equipmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 관심 장비 추가 */
+        put: operations["add"];
+        post?: never;
+        /** 관심 장비 해제 */
+        delete: operations["remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/signup": {
         parameters: {
             query?: never;
@@ -104,6 +122,26 @@ export interface paths {
         patch: operations["approve"];
         trace?: never;
     };
+    "/api/notices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 공지 목록
+         * @description 최신순
+         */
+        get: operations["list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me": {
         parameters: {
             query?: never;
@@ -113,6 +151,117 @@ export interface paths {
         };
         /** 내 정보 */
         get: operations["me"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/locations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 보관장소 목록 */
+        get: operations["locations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/home/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 홈 장비 현황 */
+        get: operations["summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/favorites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 관심 장비 ID 목록
+         * @description 최근에 추가한 순서
+         */
+        get: operations["list_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/equipments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 장비 목록
+         * @description 수량은 지금 기준. from, to(날짜)를 주면 그 기간에 빈 유닛이 있는 장비만 돌려주고 수량도 그 기간 기준이다
+         */
+        get: operations["list_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/equipments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 장비 상세 */
+        get: operations["detail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/equipments/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 대여 일정
+         * @description 날짜별 예약 수량. from 이 없으면 오늘부터. equipmentId 를 주면 그 장비만
+         */
+        get: operations["schedule"];
         put?: never;
         post?: never;
         delete?: never;
@@ -141,6 +290,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 분류 목록 */
+        get: operations["categories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/users": {
         parameters: {
             query?: never;
@@ -152,7 +318,7 @@ export interface paths {
          * 사용자 목록
          * @description status=PENDING 이면 가입 승인 대기 목록. 먼저 가입한 순서
          */
-        get: operations["list"];
+        get: operations["list_3"];
         put?: never;
         post?: never;
         delete?: never;
@@ -210,11 +376,99 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
+        NoticeResponse: {
+            /** Format: int64 */
+            id: number;
+            tag: string;
+            title: string;
+            body: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        PageResponseNoticeResponse: {
+            content: components["schemas"]["NoticeResponse"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            totalElements: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
+        LocationResponse: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            building: string | null;
+            managerName: string | null;
+        };
+        HomeSummaryResponse: {
+            /** Format: int32 */
+            itemCount: number;
+            /** Format: int32 */
+            totalUnits: number;
+            /** Format: int32 */
+            availableUnits: number;
+            /** Format: int32 */
+            rentedUnits: number;
+            /** Format: int64 */
+            overdueCount: number;
+            /** Format: int32 */
+            repairUnits: number;
+            /** Format: int32 */
+            repairItemCount: number;
+        };
+        EquipmentResponse: {
+            /** Format: int64 */
+            id: number;
+            assetNo: string;
+            name: string;
+            model: string | null;
+            maker: string | null;
+            /** Format: int64 */
+            categoryId: number;
+            category: string;
+            categoryIcon: string;
+            /** Format: int64 */
+            locationId: number;
+            location: string;
+            /** Format: int32 */
+            qty: number;
+            /** Format: int32 */
+            avail: number;
+            /** Format: int32 */
+            rented: number;
+            /** Format: int32 */
+            repair: number;
+            /** @enum {string} */
+            status: "AVAILABLE" | "RENTED" | "REPAIR" | "UNAVAILABLE" | "DISPOSED";
+            /** Format: date */
+            acquiredOn: string | null;
+        };
+        ScheduleResponse: {
+            /** Format: date */
+            from: string;
+            /** Format: int32 */
+            days: number;
+            rows: components["schemas"]["ScheduleRow"][];
+        };
+        ScheduleRow: {
+            /** Format: int64 */
+            equipmentId: number;
+            booked: number[];
+        };
         DepartmentResponse: {
             /** Format: int64 */
             id: number;
             name: string;
             children: components["schemas"]["DepartmentResponse"][];
+        };
+        CategoryResponse: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            icon: string;
         };
         PageResponseAdminUserResponse: {
             content: components["schemas"]["AdminUserResponse"][];
@@ -236,6 +490,46 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    add: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                equipmentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                equipmentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     signup: {
         parameters: {
             query?: never;
@@ -344,6 +638,29 @@ export interface operations {
             };
         };
     };
+    list: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageResponseNoticeResponse"];
+                };
+            };
+        };
+    };
     me: {
         parameters: {
             query?: never;
@@ -360,6 +677,135 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["MeResponse"];
+                };
+            };
+        };
+    };
+    locations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LocationResponse"][];
+                };
+            };
+        };
+    };
+    summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HomeSummaryResponse"];
+                };
+            };
+        };
+    };
+    list_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": number[];
+                };
+            };
+        };
+    };
+    list_2: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentResponse"][];
+                };
+            };
+        };
+    };
+    detail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentResponse"];
+                };
+            };
+        };
+    };
+    schedule: {
+        parameters: {
+            query?: {
+                from?: string;
+                days?: number;
+                equipmentId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ScheduleResponse"];
                 };
             };
         };
@@ -384,7 +830,27 @@ export interface operations {
             };
         };
     };
-    list: {
+    categories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CategoryResponse"][];
+                };
+            };
+        };
+    };
+    list_3: {
         parameters: {
             query?: {
                 status?: "PENDING" | "ACTIVE" | "REJECTED";

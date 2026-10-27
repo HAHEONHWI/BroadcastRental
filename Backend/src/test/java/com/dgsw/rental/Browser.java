@@ -34,6 +34,14 @@ public final class Browser {
 		return send(HttpMethod.POST, path, body);
 	}
 
+	public ResponseEntity<String> put(String path) {
+		return send(HttpMethod.PUT, path, null);
+	}
+
+	public ResponseEntity<String> delete(String path) {
+		return send(HttpMethod.DELETE, path, null);
+	}
+
 	public ResponseEntity<String> patch(String path) {
 		return send(HttpMethod.PATCH, path, null);
 	}

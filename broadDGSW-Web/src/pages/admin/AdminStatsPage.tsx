@@ -1,6 +1,7 @@
 import { MicrosoftExcelLogo } from '@phosphor-icons/react'
 import { today } from '../../api/client'
-import { useAllRentals, useCategories, useEquipmentList } from '../../api/queries'
+import { useAdminCategories, useAdminEquipmentList } from '../../api/adminQueries'
+import { useAllRentals } from '../../api/queries'
 import { AdminOnly, Panel } from '../../components/admin'
 import { PageHeader } from '../../components/ui'
 import { dday, dot, period } from '../../lib/format'
@@ -18,9 +19,9 @@ function downloadCsv(filename: string, rows: (string | number)[][]) {
 }
 
 export function AdminStatsPage() {
-  const { data: equipment = [] } = useEquipmentList()
+  const { data: equipment = [] } = useAdminEquipmentList()
   const { data: rentals = [] } = useAllRentals()
-  const { data: cats = [] } = useCategories()
+  const { data: cats = [] } = useAdminCategories()
   const T = today()
   const live = equipment.filter((e) => e.status !== '폐기')
   const totalQty = live.reduce((s, e) => s + e.qty, 0)

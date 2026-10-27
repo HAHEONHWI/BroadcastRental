@@ -1,26 +1,32 @@
 import { AUDIT_LOGS, DISPOSALS, INSPECTIONS, MEMBERS, REPAIRS } from '../mocks/admin'
-import { CATEGORIES, DEPARTMENTS, EQUIPMENT, LOCATIONS, MOCK_TODAY, NOTICES, RENTALS } from '../mocks/data'
+import { dot, localDate } from '../lib/format'
+import { CATEGORIES, DEPARTMENTS, EQUIPMENT, LOCATIONS, MOCK_TODAY, RENTALS } from '../mocks/data'
 import type {
+  AdminEquipment,
   Category,
   Department,
   Equipment,
   EquipmentStatus,
+  HomeSummary,
   Inspection,
   Location,
+  Notice,
   Rental,
   RentalStatus,
   RentRequest,
   Role,
+  Schedule,
   SignupRequest,
   User,
 } from './types'
 
 import { ApiError, http, unwrap } from './http'
+import type { components } from './schema'
 
 export { ApiError }
 
 /*
- * 화면이 쓰는 API 계층. 인증(가입·로그인·내 정보·부서 목록)과 가입 승인은 실제 백엔드를 부르고,
+ * 화면이 쓰는 API 계층. 인증, 가입 승인, 장비 조회·공지·관심 장비는 실제 백엔드를 부르고,
  * 나머지는 아직 목 데이터로 동작한다. 백엔드가 준비되는 대로 함수 안쪽만 http 호출로 바꾼다.
  */
 
@@ -38,11 +44,11 @@ const db = {
   repairs: [...REPAIRS],
   disposals: [...DISPOSALS],
   logs: [...AUDIT_LOGS],
-  favorites: new Set(['EQ-2025-0001', 'EQ-2025-0007']),
 }
 let seq = 40
 
-export const today = () => MOCK_TODAY
+/** 이 기기 시간대의 오늘 (YYYY-MM-DD) */
+export const today = () => localDate(new Date().toISOString())
 
 function findOr404<T>(list: T[], pred: (x: T) => boolean, what: string) {
   const found = list.find(pred)
@@ -55,6 +61,33 @@ function log(type: string, message: string) {
   const pad = (n: number) => String(n).padStart(2, '0')
   db.logs.unshift({ at: `${MOCK_TODAY.slice(5, 7)}.${MOCK_TODAY.slice(8)} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`, user: '김지훈', type, message, ip: '10.2.14.31' })
 }
+
+type Schemas = components['schemas']
+
+const EQUIPMENT_STATUS: Record<Schemas['EquipmentResponse']['status'], EquipmentStatus> = {
+  AVAILABLE: '대여가능',
+  RENTED: '대여중',
+  REPAIR: '수리중',
+  UNAVAILABLE: '사용불가',
+  DISPOSED: '폐기',
+}
+
+const toEquipment = (e: Schemas['EquipmentResponse']): Equipment => ({
+  id: e.id,
+  assetNo: e.assetNo,
+  name: e.name,
+  model: e.model ?? '-',
+  maker: e.maker ?? '-',
+  category: e.category,
+  location: e.location,
+  qty: e.qty,
+  avail: e.avail,
+  rented: e.rented,
+  status: EQUIPMENT_STATUS[e.status],
+  acquiredAt: e.acquiredOn ?? '',
+})
+
+const toNotice = (n: Schemas['NoticeResponse']): Notice => ({ id: n.id, tag: n.tag, title: n.title, body: n.body, date: dot(localDate(n.createdAt)) })
 
 /** 대여 상태 전이. 허용되지 않은 전이는 409 */
 const TRANSITIONS: Record<string, { from: RentalStatus[]; to: RentalStatus }> = {
@@ -80,25 +113,30 @@ export const api = {
   },
   signup: (req: SignupRequest) => unwrap(http.POST('/api/auth/signup', { body: req })),
   departments: () => unwrap(http.GET('/api/departments')),
-  categories: () => wait([...db.categories]),
-  locations: () => wait(db.locations.map((l) => l.name)),
+  categories: (): Promise<Category[]> => unwrap(http.GET('/api/categories')),
+  locations: async () => (await unwrap(http.GET('/api/locations'))).map((l) => l.name),
   locationDetails: () => wait([...db.locations]),
-  notices: () => wait(NOTICES),
+  notices: async () => (await unwrap(http.GET('/api/notices', { params: { query: { size: 50 } } }))).content.map(toNotice),
+  homeSummary: (): Promise<HomeSummary> => unwrap(http.GET('/api/home/summary')),
 
-  equipmentList: () => wait([...db.equipment]),
-  equipment: async (id: string) => wait(findOr404(db.equipment, (e) => e.id === id, '장비')),
-  equipmentRentals: (id: string) => wait(db.rentals.filter((r) => r.equipmentId === id)),
+  equipmentList: async () => (await unwrap(http.GET('/api/equipments'))).map(toEquipment),
+  equipment: async (id: number) => toEquipment(await unwrap(http.GET('/api/equipments/{id}', { params: { path: { id } } }))),
+  /** from 부터 days 일 동안 날짜별 예약 수량. equipmentId 를 주면 그 장비만 */
+  schedule: async (from: string, days: number, equipmentId?: number): Promise<Schedule> => {
+    const res = await unwrap(http.GET('/api/equipments/schedule', { params: { query: { from, days, equipmentId } } }))
+    return { from: res.from, booked: new Map(res.rows.map((r) => [r.equipmentId, r.booked])) }
+  },
 
   allRentals: () => wait([...db.rentals]),
   myRentals: () => wait(db.rentals.filter((r) => r.mine)),
   createRental: async (req: RentRequest): Promise<Rental> => {
     if (!req.items.length) throw new ApiError('INVALID_INPUT', '대여할 장비를 선택하세요.')
-    const first = findOr404(db.equipment, (e) => e.id === req.items[0].equipmentId, '장비')
+    const first = await api.equipment(req.items[0].equipmentId)
     const created: Rental = {
       id: `R-2609-0${seq++}`,
       user: '김지훈',
       dept: '방송부 2학년부',
-      equipmentId: first.id,
+      equipmentId: first.assetNo,
       equipmentName: req.items.length > 1 ? `${first.name} 외 ${req.items.length - 1}종` : first.name,
       qty: req.items.reduce((sum, i) => sum + i.qty, 0),
       start: req.start,
@@ -121,11 +159,13 @@ export const api = {
     return wait(undefined)
   },
 
-  favorites: () => wait([...db.favorites]),
-  toggleFavorite: async (id: string) => {
-    if (db.favorites.has(id)) db.favorites.delete(id)
-    else db.favorites.add(id)
-    return wait([...db.favorites])
+  /** 관심 장비 ID 목록 (로그인 필요) */
+  favorites: () => unwrap(http.GET('/api/favorites')),
+  /** on 이면 해제, 아니면 추가하고 바뀐 목록을 돌려준다 */
+  toggleFavorite: async ({ id, on }: { id: number; on: boolean }) => {
+    const path = { params: { path: { equipmentId: id } } }
+    await unwrap(on ? http.DELETE('/api/favorites/{equipmentId}', path) : http.PUT('/api/favorites/{equipmentId}', path))
+    return api.favorites()
   },
 }
 
@@ -144,8 +184,10 @@ export const adminApi = {
     return wait(undefined)
   },
 
-  // 장비
-  saveEquipment: async (eq: Equipment) => {
+  // 장비 (3단계까지 목 데이터)
+  equipmentList: () => wait([...db.equipment]),
+  categories: () => wait([...db.categories]),
+  saveEquipment: async (eq: AdminEquipment) => {
     const i = db.equipment.findIndex((e) => e.id === eq.id)
     if (i >= 0) db.equipment[i] = eq
     else db.equipment.push({ ...eq, id: `EQ-2026-${String(db.equipment.length + 1).padStart(4, '0')}` })

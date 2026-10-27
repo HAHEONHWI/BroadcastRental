@@ -2,6 +2,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useApp } from '../auth/AppContext'
 import { ApiError, adminApi, api } from './client'
 
+/** 관리자 장비·통계 화면은 3단계까지 목 데이터를 쓴다 */
+export const useAdminEquipmentList = () => useQuery({ queryKey: ['admin', 'equipment'], queryFn: adminApi.equipmentList })
+export const useAdminCategories = () => useQuery({ queryKey: ['admin', 'categories'], queryFn: adminApi.categories })
 export const useSignupRequests = () => useQuery({ queryKey: ['admin', 'signups'], queryFn: adminApi.signupRequests })
 export const useMembers = () => useQuery({ queryKey: ['admin', 'members'], queryFn: adminApi.members })
 export const useInspections = () => useQuery({ queryKey: ['admin', 'inspections'], queryFn: adminApi.inspections })

@@ -1,5 +1,5 @@
-import type { Equipment, Rental } from '../api/types'
-import { addDays, dow, isActive } from './format'
+import type { Equipment } from '../api/types'
+import { addDays, dow } from './format'
 
 export type DayState = 'free' | 'partial' | 'full' | 'blocked'
 
@@ -32,12 +32,9 @@ export function nextDays(from: string, count: number): Day[] {
   })
 }
 
-/** 그날 예약된 수량과 상태. 대여 불가 장비와 주말은 막는다. */
-export function dayState(eq: Equipment, rentals: Rental[], day: Day): { state: DayState; booked: number } {
+/** 그날의 상태. booked 는 그날 예약된 수량(GET /api/equipments/schedule). 대여 불가 장비와 주말은 막는다. */
+export function dayState(eq: Equipment, booked: number, day: Day): { state: DayState; booked: number } {
   if (eq.status === '수리중' || eq.status === '사용불가' || eq.status === '폐기' || day.weekend) return { state: 'blocked', booked: 0 }
-  const booked = rentals
-    .filter((r) => r.equipmentId === eq.id && isActive(r.status) && r.start <= day.date && day.date <= r.end)
-    .reduce((s, r) => s + r.qty, 0)
   if (booked === 0) return { state: 'free', booked }
   return { state: booked >= eq.qty ? 'full' : 'partial', booked }
 }

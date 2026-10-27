@@ -89,7 +89,7 @@ function Rentals() {
       <Chips items={FILTERS.map((f) => [f, f, f === '전체' ? rentals.length : rentals.filter((r) => r.status === f).length])} value={filter} onChange={setFilter} />
       <div className="flex flex-col gap-2">
         {rows.map((r) => {
-          const eq = equipment.find((e) => e.id === r.equipmentId)
+          const eq = equipment.find((e) => e.assetNo === r.equipmentId)
           const d = isActive(r.status) ? dday(r.end, T) : null
           const act =
             r.status === '결재중'
@@ -123,7 +123,7 @@ function Rentals() {
 
 function Favorites() {
   const navigate = useNavigate()
-  const { data: favs = [] } = useFavorites()
+  const { data: favs = [] } = useFavorites(true)
   const { data: equipment = [] } = useEquipmentList()
   const fav = useFavoriteToggle()
   const list = equipment.filter((e) => favs.includes(e.id))

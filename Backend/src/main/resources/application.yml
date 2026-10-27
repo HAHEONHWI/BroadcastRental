@@ -49,6 +49,9 @@ spring:
       on-profile: local
   jpa:
     show-sql: false
+  flyway:
+    # 로컬에서만 데모 장비·공지·예약 데이터를 넣는다
+    locations: classpath:db/migration,classpath:db/seed-local
 
 app:
   initial-admin:

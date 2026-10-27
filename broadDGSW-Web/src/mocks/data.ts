@@ -1,4 +1,5 @@
-import type { Category, Department, Equipment, Location, Notice, Rental } from '../api/types'
+import type { AdminEquipment, Category, Department, Location, Rental } from '../api/types'
+import macbook from '../assets/macbook.png'
 
 // 디자인 시안의 샘플 데이터. 백엔드 API가 붙으면 이 파일은 개발용 목 데이터로만 남긴다.
 export const MOCK_TODAY = '2026-09-29'
@@ -45,7 +46,8 @@ export const LOCATIONS: Location[] = [
   { name: '강당 음향실', building: '강당', manager: '최민아' },
 ]
 
-export const EQUIPMENT: Equipment[] = [
+/** 관리자 장비 화면용. 사용자 화면은 백엔드 데모 데이터(R__local_seed.sql)를 쓴다 */
+export const EQUIPMENT: AdminEquipment[] = [
   { id: 'EQ-2025-0001', name: '소니 FX3 시네마 카메라', model: 'ILME-FX3 · 풀프레임 4K', maker: 'Sony', category: '카메라', location: '방송실 장비보관함 A', qty: 3, avail: 2, status: '대여가능', acquiredAt: '2025-03-12' },
   { id: 'EQ-2025-0002', name: '캐논 XF605 캠코더', model: '4K UHD · 15배 줌', maker: 'Canon', category: '카메라', location: '방송실 장비보관함 A', qty: 2, avail: 0, status: '대여중', acquiredAt: '2025-03-12' },
   { id: 'EQ-2025-0003', name: '소니 FE 24-70mm GM II', model: 'SEL2470GM2 · F2.8', maker: 'Sony', category: '렌즈', location: '방송실 장비보관함 A', qty: 4, avail: 3, status: '대여가능', acquiredAt: '2025-04-02' },
@@ -59,18 +61,9 @@ export const EQUIPMENT: Equipment[] = [
   { id: 'EQ-2025-0011', name: '어퓨처 amaran 200x 조명', model: 'LED 바이컬러 · 소프트박스', maker: 'Aputure', category: '조명', location: '스튜디오 1', qty: 2, avail: 1, status: '대여가능', acquiredAt: '2025-09-10' },
   { id: 'EQ-2025-0012', name: '젠하이저 MKE 600 샷건 마이크', model: '붐폴 · 윈드쉴드 포함', maker: 'Sennheiser', category: '마이크', location: '방송실 장비보관함 B', qty: 6, avail: 4, status: '대여가능', acquiredAt: '2025-09-10' },
   { id: 'EQ-2025-0013', name: '야마하 MG10XU 믹서', model: '10채널 아날로그 믹서', maker: 'Yamaha', category: '음향', location: '강당 음향실', qty: 2, avail: 0, status: '폐기', acquiredAt: '2019-05-06' },
-  { id: 'EQ-2025-0014', name: '맥북 에어 13 (편집용)', model: 'M3 · 16GB · 512GB', maker: 'Apple', category: '음향', location: '부조정실', qty: 2, avail: 2, status: '대여가능', acquiredAt: '2025-03-02', hasImage: true },
+  { id: 'EQ-2025-0014', name: '맥북 에어 13 (편집용)', model: 'M3 · 16GB · 512GB', maker: 'Apple', category: '음향', location: '부조정실', qty: 2, avail: 2, status: '대여가능', acquiredAt: '2025-03-02', imageUrl: macbook },
 ]
 
-export const NOTICES: Notice[] = [
-  { tag: '점검', title: '10월 정기 장비 점검 안내 (10.13 – 10.15)', date: '2026.09.28', body: '점검 기간 중 카메라·렌즈의 신규 대여가 중단됩니다. 대여 중인 장비는 10.12까지 반납해 주세요.' },
-  { tag: '안내', title: '로데 와이어리스 GO II 4세트 추가 입고', date: '2026.09.26', body: '방송실 장비보관함 B에 무선 핀마이크 4세트가 추가되었습니다. 10월 1일부터 대여신청이 가능합니다.' },
-  { tag: '공지', title: '추석 연휴 기간 대여·반납 창구 운영 시간 변경', date: '2026.09.22', body: '연휴 전후 3일간 창구는 10:00–16:00에 운영합니다. 반납 예정일이 연휴에 걸린 경우 다음 영업일까지 연체로 처리하지 않습니다.' },
-  { tag: '안내', title: '신규 장비 입고: 소니 FX3 외 3종', date: '2026.09.15', body: '소니 FX3, 시그마 18-35mm 렌즈, 어퓨처 조명, 젠하이저 샷건 마이크가 추가되었습니다.' },
-  { tag: '점검', title: '무선마이크 세트 수신기 수리 진행 중', date: '2026.09.13', body: '슈어 무선마이크 세트는 10월 2일 수리 완료 예정입니다. 그동안 대여신청이 제한됩니다.' },
-  { tag: '공지', title: '방송실 장비 대여 시간 안내 (평일 08:30 – 17:30)', date: '2026.09.05', body: '대여와 반납은 평일 방송실 운영 시간에만 가능합니다. 주말 촬영용 장비는 금요일 17:00까지 수령해 주세요.' },
-  { tag: '공지', title: '연체 3회 이상 사용자 대여 제한 정책 시행', date: '2026.09.01', body: '최근 6개월 내 연체 3회 이상인 사용자는 30일간 신규 대여신청이 제한됩니다.' },
-]
 
 export const RENTALS: Rental[] = [
   { id: 'R-2609-027', user: '김지훈', dept: '방송부 2학년부', equipmentId: 'EQ-2025-0004', equipmentName: '시그마 18-35mm F1.8 Art', qty: 1, start: '2026-10-06', end: '2026-10-08', status: '결재중', mine: true },

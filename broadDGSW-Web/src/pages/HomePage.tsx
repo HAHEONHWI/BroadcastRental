@@ -1,7 +1,7 @@
 import { CaretRight, CheckCircle, Clock, MagnifyingGlass, MegaphoneSimple, Stack, Wrench, type Icon } from '@phosphor-icons/react'
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { useAllRentals, useEquipmentList, useNotices } from '../api/queries'
+import { useAllRentals, useEquipmentList, useHomeSummary, useNotices } from '../api/queries'
 import { useApp } from '../auth/AppContext'
 import { EquipmentThumb } from '../components/ui'
 import { RENTAL_DOT, fullPeriod, isActive } from '../lib/format'
@@ -27,7 +27,7 @@ function Notices() {
       </div>
       <div className="flex flex-col min-[900px]:pl-[clamp(0px,2vw,32px)]">
         {shown.map((n, i) => (
-          <div key={n.title} className="flex flex-col">
+          <div key={n.id} className="flex flex-col">
             <button onClick={() => setOpen(open === i ? -1 : i)} aria-expanded={open === i} className="flex min-h-[clamp(44px,4vw,59px)] cursor-pointer items-center gap-3.5 border-0 bg-transparent p-0 text-left font-[inherit] text-ink hover:text-accent">
               <span className="h-2.5 w-2.5 flex-none rounded-full bg-accent" />
               <span className="min-w-0 flex-1 truncate text-[clamp(15px,1.5vw,20px)]">{n.title}</span>
@@ -43,18 +43,12 @@ function Notices() {
 
 function Stats() {
   const navigate = useNavigate()
-  const { data: equipment = [] } = useEquipmentList()
-  const { data: rentals = [] } = useAllRentals()
-  const total = equipment.reduce((s, e) => s + e.qty, 0)
-  const avail = equipment.reduce((s, e) => s + e.avail, 0)
-  const rented = rentals.filter((r) => r.status === '대여중' || r.status === '연체')
-  const overdue = rentals.filter((r) => r.status === '연체').length
-  const repair = equipment.filter((e) => e.status === '수리중')
+  const { data: s } = useHomeSummary()
   const tiles: { label: string; icon: Icon; color: string; tint: string; value: number; sub: string; to: string }[] = [
-    { label: '전체장비', icon: Stack, color: 'var(--color-accent)', tint: '#eff3fe', value: total, sub: `${equipment.length}개 품목`, to: '/equipment' },
-    { label: '대여가능', icon: CheckCircle, color: 'var(--color-ok)', tint: '#eaf6ef', value: avail, sub: '즉시 신청 가능', to: '/equipment?status=대여가능' },
-    { label: '대여중', icon: Clock, color: 'var(--color-warn)', tint: '#fdf1e7', value: rented.reduce((s, r) => s + r.qty, 0), sub: `연체 ${overdue}건 포함`, to: '/equipment?status=대여중' },
-    { label: '수리중', icon: Wrench, color: 'var(--color-danger)', tint: '#fbeaea', value: repair.reduce((s, e) => s + e.qty, 0), sub: `수리 진행 ${repair.length}건`, to: '/equipment?status=수리중' },
+    { label: '전체장비', icon: Stack, color: 'var(--color-accent)', tint: '#eff3fe', value: s?.totalUnits ?? 0, sub: `${s?.itemCount ?? 0}개 품목`, to: '/equipment' },
+    { label: '대여가능', icon: CheckCircle, color: 'var(--color-ok)', tint: '#eaf6ef', value: s?.availableUnits ?? 0, sub: '즉시 신청 가능', to: '/equipment?status=대여가능' },
+    { label: '대여중', icon: Clock, color: 'var(--color-warn)', tint: '#fdf1e7', value: s?.rentedUnits ?? 0, sub: `연체 ${s?.overdueCount ?? 0}건 포함`, to: '/equipment?status=대여중' },
+    { label: '수리중', icon: Wrench, color: 'var(--color-danger)', tint: '#fbeaea', value: s?.repairUnits ?? 0, sub: `수리 진행 ${s?.repairItemCount ?? 0}건`, to: '/equipment?status=수리중' },
   ]
   return (
     <section className="flex flex-col gap-[clamp(16px,2vw,28px)]">
@@ -107,9 +101,9 @@ function RentalCards() {
       </div>
       <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,250px),1fr))] gap-[clamp(12px,2.2vw,32px)] max-[899px]:grid-cols-2">
         {rows.map((r) => {
-          const eq = equipment.find((e) => e.id === r.equipmentId)
+          const eq = equipment.find((e) => e.assetNo === r.equipmentId)
           return (
-            <button key={r.id} onClick={() => navigate(`/equipment/${r.equipmentId}`)} className="flex cursor-pointer flex-col gap-1.5 rounded-[14px] border-0 bg-card p-[clamp(12px,1.4vw,20px)] pb-[18px] text-left font-[inherit] text-ink hover:shadow-md">
+            <button key={r.id} onClick={() => navigate(eq ? `/equipment/${eq.id}` : '/equipment')} className="flex cursor-pointer flex-col gap-1.5 rounded-[14px] border-0 bg-card p-[clamp(12px,1.4vw,20px)] pb-[18px] text-left font-[inherit] text-ink hover:shadow-md">
               <span className="flex items-center gap-2 self-end px-[clamp(4px,1vw,14px)] pb-2 text-[clamp(13px,1.4vw,19px)] font-medium" style={{ color: RENTAL_DOT[r.status] ?? 'var(--color-neutral-500)' }}>
                 <span className="h-[11px] w-[11px] rounded-full bg-current" />
                 {r.status}

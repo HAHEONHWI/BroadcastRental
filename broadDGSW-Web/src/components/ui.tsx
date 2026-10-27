@@ -1,6 +1,4 @@
 import type { ReactNode } from 'react'
-import type { Equipment } from '../api/types'
-import macbook from '../assets/macbook.png'
 import { CategoryIcon } from './CategoryIcon'
 
 export function PageHeader({ title, desc, actions, roleTag }: { title: string; desc?: string; actions?: ReactNode; roleTag?: string }) {
@@ -41,9 +39,10 @@ export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: [T, st
   )
 }
 
-export function EquipmentThumb({ eq, imgWidth = '62%', iconSize = 46 }: { eq: Pick<Equipment, 'name' | 'category' | 'hasImage'>; imgWidth?: string; iconSize?: number }) {
-  return eq.hasImage ? (
-    <img src={macbook} alt={eq.name} className="block h-auto" style={{ width: imgWidth }} />
+/** 장비 사진이 있으면 사진, 없으면 분류 아이콘 */
+export function EquipmentThumb({ eq, imgWidth = '62%', iconSize = 46 }: { eq: { name: string; category: string; imageUrl?: string }; imgWidth?: string; iconSize?: number }) {
+  return eq.imageUrl ? (
+    <img src={eq.imageUrl} alt={eq.name} className="block h-auto" style={{ width: imgWidth }} />
   ) : (
     <CategoryIcon category={eq.category} size={iconSize} />
   )

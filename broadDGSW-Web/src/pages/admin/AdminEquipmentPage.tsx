@@ -3,9 +3,8 @@ import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { today } from '../../api/client'
 import { adminApi } from '../../api/client'
-import { useAdminAction, useDisposals, useInspections, useLocationDetails, useRepairs } from '../../api/adminQueries'
-import { useCategories, useEquipmentList } from '../../api/queries'
-import type { Equipment, EquipmentStatus, Inspection, RepairStage } from '../../api/types'
+import { useAdminAction, useAdminCategories, useAdminEquipmentList, useDisposals, useInspections, useLocationDetails, useRepairs } from '../../api/adminQueries'
+import type { AdminEquipment as Equipment, EquipmentStatus, Inspection, RepairStage } from '../../api/types'
 import { AdminOnly, ConfirmDialog, Panel, SubTabs, TableBox } from '../../components/admin'
 import { CategoryIcon } from '../../components/CategoryIcon'
 import { PageHeader, Tabs } from '../../components/ui'
@@ -18,7 +17,7 @@ const RESULT_TAG: Record<Inspection['result'], string> = { 정상: 'tag tag-ok',
 const emptyDraft = (cat: string, loc: string): Equipment => ({ id: '', name: '', model: '', maker: '', category: cat, location: loc, qty: 1, avail: 1, status: '대여가능', acquiredAt: today() })
 
 function EquipmentModal({ initial, onClose }: { initial: Equipment; onClose: () => void }) {
-  const { data: cats = [] } = useCategories()
+  const { data: cats = [] } = useAdminCategories()
   const { data: locs = [] } = useLocationDetails()
   const [d, setD] = useState(initial)
   const [err, setErr] = useState('')
@@ -58,7 +57,7 @@ function EquipmentModal({ initial, onClose }: { initial: Equipment; onClose: () 
 }
 
 function ListTab({ onEdit }: { onEdit: (e: Equipment) => void }) {
-  const { data: list = [] } = useEquipmentList()
+  const { data: list = [] } = useAdminEquipmentList()
   const [confirm, setConfirm] = useState<Equipment | null>(null)
   const del = useAdminAction(adminApi.deleteEquipment, '장비를 삭제했습니다')
   return (
@@ -90,9 +89,9 @@ function ListTab({ onEdit }: { onEdit: (e: Equipment) => void }) {
 }
 
 function CatLocTab() {
-  const { data: cats = [] } = useCategories()
+  const { data: cats = [] } = useAdminCategories()
   const { data: locs = [] } = useLocationDetails()
-  const { data: list = [] } = useEquipmentList()
+  const { data: list = [] } = useAdminEquipmentList()
   const [newCat, setNewCat] = useState('')
   const [newLoc, setNewLoc] = useState({ name: '', building: '', manager: '' })
   const addCat = useAdminAction(adminApi.addCategory, '분류를 추가했습니다')
@@ -135,7 +134,7 @@ function CatLocTab() {
 }
 
 function StatusTab() {
-  const { data: list = [] } = useEquipmentList()
+  const { data: list = [] } = useAdminEquipmentList()
   const setStatus = useAdminAction(adminApi.setEquipmentStatus, (a) => `${a.id} 상태를 ${a.status}(으)로 바꿨습니다`)
   return (
     <>
@@ -173,7 +172,7 @@ function StatusTab() {
 }
 
 function QrTab() {
-  const { data: list = [] } = useEquipmentList()
+  const { data: list = [] } = useAdminEquipmentList()
   const [sel, setSel] = useState<string[]>([])
   const [confirm, setConfirm] = useState(false)
   const toggle = (id: string) => setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]))
@@ -210,7 +209,7 @@ function QrTab() {
 
 function RepairTab() {
   const [sub, setSub] = useState<'insp' | 'repair' | 'dispose'>('insp')
-  const { data: list = [] } = useEquipmentList()
+  const { data: list = [] } = useAdminEquipmentList()
   const { data: insp = [] } = useInspections()
   const { data: repairs = [] } = useRepairs()
   const { data: disposals = [] } = useDisposals()
@@ -326,7 +325,7 @@ function RepairTab() {
 export function AdminEquipmentPage() {
   const [params, setParams] = useSearchParams()
   const tab = (params.get('tab') as Tab) ?? 'list'
-  const { data: cats = [] } = useCategories()
+  const { data: cats = [] } = useAdminCategories()
   const { data: locs = [] } = useLocationDetails()
   const [editing, setEditing] = useState<Equipment | null>(null)
   return (

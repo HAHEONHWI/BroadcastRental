@@ -17,7 +17,7 @@ const RENT_TYPES: Record<RentType, { label: string; desc: string; max: number; s
 const STEPS = ['장비 선택', '신청서 작성', '신청서 확인', '완료']
 
 interface CartItem {
-  id: string
+  id: number
   qty: number
 }
 
@@ -39,7 +39,7 @@ export function RentPage() {
 
   // 장비 상세에서 "이 장비 대여신청"으로 들어오면 장바구니에 담아 둔다
   useEffect(() => {
-    const add = params.get('add')
+    const add = Number(params.get('add'))
     if (!add || !equipment.length) return
     const eq = equipment.find((e) => e.id === add)
     if (eq && eq.avail > 0) setCart((c) => (c.some((x) => x.id === add) ? c : [...c, { id: add, qty: 1 }]))
@@ -73,8 +73,8 @@ export function RentPage() {
     const start = addDays(T, RENT_TYPES[t].startOffset)
     setForm((f) => ({ ...f, start, end: addDays(start, Math.min(2, RENT_TYPES[t].max - 1)) }))
   }
-  const toggle = (id: string) => setCart((c) => (c.some((x) => x.id === id) ? c.filter((x) => x.id !== id) : [...c, { id, qty: 1 }]))
-  const changeQty = (id: string, delta: number, max: number) =>
+  const toggle = (id: number) => setCart((c) => (c.some((x) => x.id === id) ? c.filter((x) => x.id !== id) : [...c, { id, qty: 1 }]))
+  const changeQty = (id: number, delta: number, max: number) =>
     setCart((c) => c.map((x) => (x.id === id ? { ...x, qty: Math.min(max, Math.max(1, x.qty + delta)) } : x)))
   const set = (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm({ ...form, [key]: e.target.value })
 

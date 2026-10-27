@@ -17,6 +17,7 @@ cd broadDGSW-Web && npm install && npm run dev   # http://localhost:5173
 ```
 
 - 백엔드는 `local` 프로필로 뜨고, 처음 실행하면 관리자 계정 `admin` / `admin1234`를 만듭니다.
+- `local` 프로필은 데모 데이터(장비 14종, 공지, 예약, 유저 `2419` / `test1234`)도 넣습니다(`Backend/src/main/resources/db/seed-local`). 장비가 비어 있을 때만 들어가므로, 다시 넣으려면 `docker compose down -v`로 DB를 지우고 띄웁니다.
 - 프론트는 `/api` 요청을 `localhost:8080`으로 넘깁니다. 아직 화면은 목 데이터(`src/api/client.ts`)로 동작합니다.
 
 ## 테스트
