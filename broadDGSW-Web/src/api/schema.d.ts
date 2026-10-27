@@ -64,6 +64,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/users/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * 가입 거절
+         * @description PENDING → REJECTED. 승인 대기가 아니면 409 INVALID_STATE
+         */
+        patch: operations["reject"];
+        trace?: never;
+    };
+    "/api/admin/users/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * 가입 승인
+         * @description PENDING, REJECTED → ACTIVE. 이미 승인된 계정이면 409 INVALID_STATE
+         */
+        patch: operations["approve"];
+        trace?: never;
+    };
     "/api/me": {
         parameters: {
             query?: never;
@@ -93,6 +133,26 @@ export interface paths {
          * @description 회원가입 화면에서 쓴다. 로그인 없이 호출할 수 있다
          */
         get: operations["departments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 사용자 목록
+         * @description status=PENDING 이면 가입 승인 대기 목록. 먼저 가입한 순서
+         */
+        get: operations["list"];
         put?: never;
         post?: never;
         delete?: never;
@@ -132,11 +192,40 @@ export interface components {
             departmentName: string | null;
             position: string | null;
         };
+        AdminUserResponse: {
+            /** Format: int64 */
+            id: number;
+            loginId: string;
+            name: string;
+            email: string | null;
+            departmentName: string | null;
+            position: string | null;
+            /** @enum {string} */
+            role: "USER" | "ADMIN";
+            /** @enum {string} */
+            status: "PENDING" | "ACTIVE" | "REJECTED";
+            active: boolean;
+            /** Format: date-time */
+            lastLoginAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
         DepartmentResponse: {
             /** Format: int64 */
             id: number;
             name: string;
             children: components["schemas"]["DepartmentResponse"][];
+        };
+        PageResponseAdminUserResponse: {
+            content: components["schemas"]["AdminUserResponse"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            totalElements: number;
+            /** Format: int32 */
+            totalPages: number;
         };
     };
     responses: never;
@@ -211,6 +300,50 @@ export interface operations {
             };
         };
     };
+    reject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AdminUserResponse"];
+                };
+            };
+        };
+    };
+    approve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AdminUserResponse"];
+                };
+            };
+        };
+    };
     me: {
         parameters: {
             query?: never;
@@ -247,6 +380,30 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["DepartmentResponse"][];
+                };
+            };
+        };
+    };
+    list: {
+        parameters: {
+            query?: {
+                status?: "PENDING" | "ACTIVE" | "REJECTED";
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageResponseAdminUserResponse"];
                 };
             };
         };

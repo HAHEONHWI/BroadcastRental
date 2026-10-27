@@ -34,6 +34,10 @@ public final class Browser {
 		return send(HttpMethod.POST, path, body);
 	}
 
+	public ResponseEntity<String> patch(String path) {
+		return send(HttpMethod.PATCH, path, null);
+	}
+
 	public String cookie(String name) {
 		return cookies.get(name);
 	}

@@ -2,12 +2,12 @@ import { Buildings, Check, MagnifyingGlass, Minus, Plus, Trash, TreeStructure, U
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { adminApi } from '../../api/client'
-import { useAdminAction, useAdminDepartments, useAuditLogs, useMembers } from '../../api/adminQueries'
-import type { Member, Role } from '../../api/types'
+import { useAdminAction, useAdminDepartments, useAuditLogs, useMembers, useSignupRequests } from '../../api/adminQueries'
+import type { AdminUser, Member, Role } from '../../api/types'
 import { useApp } from '../../auth/AppContext'
-import { AdminOnly, Panel, Switch, TableBox } from '../../components/admin'
+import { AdminOnly, ConfirmDialog, Panel, Switch, TableBox } from '../../components/admin'
 import { Empty, PageHeader, Tabs } from '../../components/ui'
-import { dot } from '../../lib/format'
+import { dot, localDate } from '../../lib/format'
 import { NOTIFY_CHANNELS, NOTIFY_SETTINGS } from '../../mocks/admin'
 import { ORG_NAME } from '../../mocks/data'
 
@@ -17,32 +17,42 @@ const ROLE_LABEL: Record<Role, string> = { USER: '유저', ADMIN: '관리자' }
 const memberCount = (members: Member[], dept: string) => members.filter((m) => m.status === 'ACTIVE' && (m.dept === dept || m.dept.startsWith(`${dept} `))).length
 
 function SignupTab() {
-  const { data: members = [] } = useMembers()
-  const decide = useAdminAction(adminApi.decideSignup, ({ approve }) => (approve ? '가입을 승인했습니다' : '가입을 거절했습니다'))
-  const pending = members.filter((m) => m.status === 'PENDING')
+  const { data, isPending } = useSignupRequests()
+  const [rejecting, setRejecting] = useState<AdminUser | null>(null)
+  const approve = useAdminAction(adminApi.approveUser, '가입을 승인했습니다')
+  const reject = useAdminAction(adminApi.rejectUser, '가입을 거절했습니다')
+  const busy = approve.isPending || reject.isPending
+  const pending = data?.content ?? []
   return (
     <>
       <TableBox minWidth={760}>
         <thead><tr><th>이름</th><th>아이디</th><th>부서</th><th>세부 직위</th><th>신청일</th><th className="text-right">처리</th></tr></thead>
         <tbody>
           {pending.map((m) => (
-            <tr key={m.loginId}>
+            <tr key={m.id}>
               <td>{m.name}</td>
               <td className="text-n-400">{m.loginId}</td>
-              <td>{m.dept}</td>
+              <td>{m.departmentName ?? '-'}</td>
               <td>{m.position ?? '-'}</td>
-              <td className="text-sm text-n-400">{dot(m.signedUpAt)}</td>
+              <td className="text-sm text-n-400">{dot(localDate(m.createdAt))}</td>
               <td>
                 <div className="flex justify-end gap-1">
-                  <button className="btn btn-secondary px-2.5 py-1 text-[13px]" onClick={() => decide.mutate({ loginId: m.loginId, approve: false })}><X />거절</button>
-                  <button className="btn btn-primary px-2.5 py-1 text-[13px]" onClick={() => decide.mutate({ loginId: m.loginId, approve: true })}><UserCheck />승인</button>
+                  <button className="btn btn-secondary px-2.5 py-1 text-[13px]" disabled={busy} onClick={() => setRejecting(m)}><X />거절</button>
+                  <button className="btn btn-primary px-2.5 py-1 text-[13px]" disabled={busy} onClick={() => approve.mutate(m.id)}><UserCheck />승인</button>
                 </div>
               </td>
             </tr>
           ))}
         </tbody>
       </TableBox>
-      {pending.length === 0 && <Empty>승인을 기다리는 가입 신청이 없습니다.</Empty>}
+      {!isPending && pending.length === 0 && <Empty>승인을 기다리는 가입 신청이 없습니다.</Empty>}
+      {rejecting && (
+        <ConfirmDialog
+          message={`${rejecting.name}(${rejecting.loginId})님의 가입을 거절할까요? 거절하면 이 아이디로 로그인할 수 없습니다.`}
+          onConfirm={() => reject.mutate(rejecting.id)}
+          onClose={() => setRejecting(null)}
+        />
+      )}
     </>
   )
 }
@@ -202,13 +212,13 @@ function AuditTab() {
 export function AdminSystemPage() {
   const [params, setParams] = useSearchParams()
   const tab = (params.get('tab') as Tab) ?? 'signup'
-  const { data: members = [] } = useMembers()
+  const { data: signups } = useSignupRequests()
   return (
     <AdminOnly>
       <PageHeader title="시스템 관리" roleTag="관리자" desc="가입 승인과 사용자, 부서, 권한, 알림 정책을 설정합니다." />
       <Tabs
         tabs={[
-          ['signup', '가입 승인', members.filter((m) => m.status === 'PENDING').length],
+          ['signup', '가입 승인', signups?.totalElements ?? 0],
           ['users', '사용자 관리'],
           ['org', '부서 / 조직'],
           ['perm', '권한 관리'],

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useApp } from '../auth/AppContext'
 import { ApiError, adminApi, api } from './client'
 
+export const useSignupRequests = () => useQuery({ queryKey: ['admin', 'signups'], queryFn: adminApi.signupRequests })
 export const useMembers = () => useQuery({ queryKey: ['admin', 'members'], queryFn: adminApi.members })
 export const useInspections = () => useQuery({ queryKey: ['admin', 'inspections'], queryFn: adminApi.inspections })
 export const useRepairs = () => useQuery({ queryKey: ['admin', 'repairs'], queryFn: adminApi.repairs })

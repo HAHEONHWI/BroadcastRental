@@ -34,6 +34,12 @@ const DOW = ['일', '월', '화', '수', '목', '금', '토']
 const parse = (iso: string) => new Date(`${iso}T00:00:00`)
 const pad = (n: number) => String(n).padStart(2, '0')
 
+/** 서버 시각(ISO, UTC)을 이 기기 시간대의 YYYY-MM-DD 로 바꾼다 */
+export const localDate = (instant: string) => {
+  const d = new Date(instant)
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
 export const dot = (iso: string) => `${iso.slice(0, 4)}.${iso.slice(5, 7)}.${iso.slice(8, 10)}`
 export const shortDot = (iso: string) => `${iso.slice(5, 7)}.${iso.slice(8, 10)}`
 export const period = (start: string, end: string) => `${shortDot(start)} – ${shortDot(end)}`

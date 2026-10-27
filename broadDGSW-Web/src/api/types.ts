@@ -137,3 +137,6 @@ export interface AuditLog {
 }
 
 export type SignupRequest = Schemas['SignupRequest']
+
+/** 관리자 화면의 사용자 행. createdAt 이 가입 신청일 */
+export type AdminUser = Schemas['AdminUserResponse']

@@ -1,6 +1,8 @@
 package com.dgsw.rental.user.domain;
 
 import com.dgsw.rental.common.entity.BaseTimeEntity;
+import com.dgsw.rental.common.error.ApiException;
+import com.dgsw.rental.common.error.ErrorCode;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -84,6 +86,21 @@ public class User extends BaseTimeEntity {
 		u.status = UserStatus.PENDING;
 		u.active = true;
 		return u;
+	}
+
+	/** 승인 대기 계정을 승인한다. 잘못 거절한 계정도 다시 승인할 수 있다 */
+	public void approve() {
+		if (status == UserStatus.ACTIVE) {
+			throw new ApiException(ErrorCode.INVALID_STATE, "이미 승인된 계정입니다.");
+		}
+		status = UserStatus.ACTIVE;
+	}
+
+	public void reject() {
+		if (status != UserStatus.PENDING) {
+			throw new ApiException(ErrorCode.INVALID_STATE, "승인 대기 중인 계정만 거절할 수 있습니다.");
+		}
+		status = UserStatus.REJECTED;
 	}
 
 	public void recordLogin(OffsetDateTime at) {

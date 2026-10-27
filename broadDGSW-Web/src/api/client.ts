@@ -20,7 +20,7 @@ import { ApiError, http, unwrap } from './http'
 export { ApiError }
 
 /*
- * 화면이 쓰는 API 계층. 인증(가입·로그인·내 정보·부서 목록)은 실제 백엔드를 부르고,
+ * 화면이 쓰는 API 계층. 인증(가입·로그인·내 정보·부서 목록)과 가입 승인은 실제 백엔드를 부르고,
  * 나머지는 아직 목 데이터로 동작한다. 백엔드가 준비되는 대로 함수 안쪽만 http 호출로 바꾼다.
  */
 
@@ -223,13 +223,10 @@ export const adminApi = {
 
   // 사용자 · 부서
   members: () => wait(db.members.map((m) => ({ ...m }))),
-  decideSignup: async ({ loginId, approve }: { loginId: string; approve: boolean }) => {
-    const m = findOr404(db.members, (x) => x.loginId === loginId, '사용자')
-    m.status = approve ? 'ACTIVE' : 'REJECTED'
-    m.active = approve
-    log('권한', `${m.name} 가입 ${approve ? '승인' : '거절'}`)
-    return wait(undefined)
-  },
+  /** 가입 승인 대기 목록 (먼저 신청한 순서) */
+  signupRequests: () => unwrap(http.GET('/api/admin/users', { params: { query: { status: 'PENDING', size: 100 } } })),
+  approveUser: (id: number) => unwrap(http.PATCH('/api/admin/users/{id}/approve', { params: { path: { id } } })),
+  rejectUser: (id: number) => unwrap(http.PATCH('/api/admin/users/{id}/reject', { params: { path: { id } } })),
   setRole: async ({ loginId, role }: { loginId: string; role: Role }) => {
     const m = findOr404(db.members, (x) => x.loginId === loginId, '사용자')
     log('권한', `${m.name} 권한 변경: ${m.role === 'ADMIN' ? '관리자' : '유저'} → ${role === 'ADMIN' ? '관리자' : '유저'}`)

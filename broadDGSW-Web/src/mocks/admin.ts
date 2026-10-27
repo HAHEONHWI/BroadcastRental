@@ -10,9 +10,6 @@ export const MEMBERS: Member[] = [
   { loginId: '2312', name: '이서연', dept: '입학홍보부 1학년부', position: '홍보 영상', role: 'USER', status: 'ACTIVE', active: true, lastLogin: '09.27 14:22', signedUpAt: '2026-03-10' },
   { loginId: '2308', name: '최유나', dept: '방송부 1학년부', position: '음향', role: 'USER', status: 'ACTIVE', active: false, lastLogin: '09.20 11:10', signedUpAt: '2026-03-10' },
   { loginId: '2321', name: '오태양', dept: '방송부 1학년부', position: '촬영', role: 'USER', status: 'ACTIVE', active: true, lastLogin: '09.28 12:40', signedUpAt: '2026-03-11' },
-  { loginId: '2317', name: '문재현', dept: '방송부 1학년부', position: '편집', role: 'USER', status: 'PENDING', active: false, lastLogin: '-', signedUpAt: '2026-09-28' },
-  { loginId: '2326', name: '한소희', dept: '입학홍보부 2학년부', position: '사회', role: 'USER', status: 'PENDING', active: false, lastLogin: '-', signedUpAt: '2026-09-29' },
-  { loginId: 'T2019004', name: '강도윤', dept: '교사', role: 'USER', status: 'PENDING', active: false, lastLogin: '-', signedUpAt: '2026-09-29' },
 ]
 
 export const INSPECTIONS: Inspection[] = [
