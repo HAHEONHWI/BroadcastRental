@@ -28,7 +28,9 @@ cd broadDGSW-Web && npm install && npm run dev   # http://localhost:5173
 | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | PostgreSQL 접속 정보 |
 | `ADMIN_LOGIN_ID`, `ADMIN_PASSWORD` | 관리자 계정이 하나도 없을 때 처음 만드는 관리자 |
 | `DISCORD_WEBHOOK_URL` | 연체·승인 요청·수리 완료 알림을 보낼 Discord 웹훅. 비우면 알림은 서버 로그로만 남습니다 |
-| `UPLOAD_DIR` | 장비 사진 저장 폴더 (기본 `uploads`, Docker에서는 `/app/uploads` 볼륨) |
+| `STORAGE_TYPE` | 장비 사진 저장소. `local`(기본, 서버 디스크) 또는 `s3`(S3 호환 저장소) |
+| `UPLOAD_DIR` | `local`일 때 저장 폴더 (기본 `uploads`, Docker에서는 `/app/uploads` 볼륨) |
+| `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | `s3`일 때 접속 정보. AWS S3는 `S3_ENDPOINT`를 비우고(키를 비우면 IAM 역할 사용), 자체 호스팅은 함께 띄우는 SeaweedFS(`http://s3:8333`)나 MinIO 주소를 넣습니다. 버킷이 없으면 처음 시작할 때 만듭니다 |
 
 알림 종류별 on/off는 관리자 화면 → 시스템 관리 → 알림 설정에서 바꿉니다. 연체 전환은 매시 정각, 반납 전날 알림은 매일 09:00(한국 시간)에 실행됩니다.
 
@@ -54,3 +56,9 @@ docker compose --profile prod up -d --build
 ```
 
 nginx(`web`)가 80번 포트에서 프론트를 서빙하고 `/api`를 백엔드로 넘깁니다.
+
+사진을 서버 디스크 대신 S3 호환 저장소에 두려면 `.env`에 `STORAGE_TYPE=s3`, `S3_ENDPOINT=http://s3:8333`과 키를 넣고 저장소 컨테이너(SeaweedFS)를 함께 띄웁니다. AWS S3를 쓰면 `s3` 프로필 없이 접속 정보만 넣습니다.
+
+```bash
+docker compose --profile prod --profile s3 up -d --build
+```

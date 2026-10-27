@@ -41,8 +41,17 @@ springdoc:
     path: /api/swagger-ui
 
 app:
-  # 장비 사진 등 업로드 파일 위치 (Docker 에서는 /app/uploads 볼륨)
+  # 장비 사진 등 업로드 파일 위치 (storage.type 이 local 일 때, Docker 에서는 /app/uploads 볼륨)
   upload-dir: ${UPLOAD_DIR:uploads}
+  storage:
+    # local: 서버 디스크, s3: S3 호환 저장소(AWS S3, MinIO)
+    type: ${STORAGE_TYPE:local}
+    s3:
+      endpoint: ${S3_ENDPOINT:}       # MinIO 면 http://minio:9000, AWS S3 면 비움
+      region: ${S3_REGION:ap-northeast-2}
+      bucket: ${S3_BUCKET:rental}
+      access-key: ${S3_ACCESS_KEY:}   # 비우면 AWS 기본 인증(IAM 역할 등)
+      secret-key: ${S3_SECRET_KEY:}
   notify:
     # 비어 있으면 알림은 로그로만 남긴다
     discord-webhook-url: ${DISCORD_WEBHOOK_URL:}

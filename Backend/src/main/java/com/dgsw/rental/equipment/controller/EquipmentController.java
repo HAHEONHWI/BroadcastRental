@@ -13,12 +13,10 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
-import java.nio.file.Path;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
-import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
@@ -53,11 +51,10 @@ public class EquipmentController {
 	@Operation(summary = "장비 사진", description = "imageUrl 로 부른다. 사진이 없으면 404")
 	@GetMapping("/api/equipments/{id}/image")
 	public ResponseEntity<Resource> image(@PathVariable long id) {
-		Path file = adminEquipmentService.image(id);
-		if (file == null) {
+		Resource resource = adminEquipmentService.image(id);
+		if (resource == null) {
 			throw new ApiException(ErrorCode.NOT_FOUND, "사진이 없습니다.");
 		}
-		Resource resource = new FileSystemResource(file);
 		return ResponseEntity.ok()
 			.contentType(MediaTypeFactory.getMediaType(resource).orElse(MediaType.APPLICATION_OCTET_STREAM))
 			// 사진을 바꾸면 imageUrl 의 v 값이 바뀌므로 오래 캐시해도 된다

@@ -16,11 +16,11 @@ import com.dgsw.rental.equipment.dto.EquipmentResponse;
 import com.dgsw.rental.equipment.service.EquipmentService;
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
+import org.springframework.core.io.Resource;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -131,7 +131,7 @@ public class AdminEquipmentService {
 		String old = imagePath(id);
 		String saved;
 		try {
-			saved = fileStorage.save("equipment", ext, file.getInputStream());
+			saved = fileStorage.save("equipment", ext, file.getInputStream(), file.getSize(), file.getContentType());
 		} catch (IOException e) {
 			throw new UncheckedIOException(e);
 		}
@@ -144,9 +144,9 @@ public class AdminEquipmentService {
 	}
 
 	@Transactional(readOnly = true)
-	public Path image(long id) {
+	public Resource image(long id) {
 		String path = imagePath(id);
-		return path == null ? null : fileStorage.find(path).orElse(null);
+		return path == null ? null : fileStorage.load(path).orElse(null);
 	}
 
 	public void addCategory(long adminId, CategoryRequest req) {
