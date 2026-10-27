@@ -122,6 +122,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/reservations/{id}/remind": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 반납 독촉 알림
+         * @description 연체 중일 때만. sent 는 실제로 알림 채널로 보냈는지
+         */
+        post: operations["remind"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/users/{id}/reject": {
         parameters: {
             query?: never;
@@ -160,6 +180,26 @@ export interface paths {
          * @description PENDING, REJECTED → ACTIVE. 이미 승인된 계정이면 409 INVALID_STATE
          */
         patch: operations["approve"];
+        trace?: never;
+    };
+    "/api/admin/reservations/{id}/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * 대여 처리
+         * @description approve, reject, checkout, return, cancel. 허용되지 않는 상태 변경은 409 INVALID_STATE
+         */
+        patch: operations["handle"];
         trace?: never;
     };
     "/api/reservations/me": {
@@ -407,6 +447,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/reservations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 대여 목록
+         * @description status 를 여러 번 주면 그 상태들만. 최근 신청 순
+         */
+        get: operations["list_4"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/reservations/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 상태별 건수 */
+        get: operations["summary_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/reservations/{id}": {
         parameters: {
             query?: never;
@@ -519,6 +596,32 @@ export interface components {
             active: boolean;
             /** Format: date-time */
             lastLoginAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        AdminReservationResponse: {
+            /** Format: int64 */
+            id: number;
+            rentalNo: string;
+            /** @enum {string} */
+            type: "NORMAL" | "URGENT";
+            /** @enum {string} */
+            status: "REQUESTED" | "APPROVED" | "CHECKED_OUT" | "RETURN_REQUESTED" | "OVERDUE" | "RETURNED" | "REJECTED" | "CANCELED";
+            /** Format: date */
+            start: string;
+            /** Format: date */
+            end: string;
+            purpose: string;
+            urgentReason: string | null;
+            note: string | null;
+            items: components["schemas"]["ReservationItemResponse"][];
+            /** Format: int64 */
+            userId: number;
+            userName: string;
+            userLoginId: string;
+            departmentName: string | null;
+            position: string | null;
+            needsPostApproval: boolean;
             /** Format: date-time */
             createdAt: string;
         };
@@ -648,6 +751,29 @@ export interface components {
             totalElements: number;
             /** Format: int32 */
             totalPages: number;
+        };
+        PageResponseAdminReservationResponse: {
+            content: components["schemas"]["AdminReservationResponse"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            totalElements: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
+        AdminReservationSummary: {
+            /** Format: int64 */
+            requested: number;
+            /** Format: int64 */
+            approved: number;
+            /** Format: int64 */
+            checkedOut: number;
+            /** Format: int64 */
+            returnRequested: number;
+            /** Format: int64 */
+            overdue: number;
         };
     };
     responses: never;
@@ -808,6 +934,30 @@ export interface operations {
             };
         };
     };
+    remind: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        [key: string]: boolean;
+                    };
+                };
+            };
+        };
+    };
     reject: {
         parameters: {
             query?: never;
@@ -848,6 +998,29 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["AdminUserResponse"];
+                };
+            };
+        };
+    };
+    handle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                action: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AdminReservationResponse"];
                 };
             };
         };
@@ -1130,6 +1303,50 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PageResponseAdminUserResponse"];
+                };
+            };
+        };
+    };
+    list_4: {
+        parameters: {
+            query?: {
+                status?: ("REQUESTED" | "APPROVED" | "CHECKED_OUT" | "RETURN_REQUESTED" | "OVERDUE" | "RETURNED" | "REJECTED" | "CANCELED")[];
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageResponseAdminReservationResponse"];
+                };
+            };
+        };
+    };
+    summary_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AdminReservationSummary"];
                 };
             };
         };

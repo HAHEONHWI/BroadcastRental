@@ -80,7 +80,26 @@ export interface Rental {
   urgent: boolean
 }
 
-/** 관리자 대여·통계 화면용 목 타입. 3단계에서 관리자 API 타입으로 바꾼다 */
+/** 관리자 대여 화면의 한 건 (GET /api/admin/reservations) */
+export interface AdminReservation {
+  id: number
+  no: string
+  user: string
+  loginId: string
+  dept: string
+  equipmentName: string
+  qty: number
+  start: string
+  end: string
+  status: RentalStatus
+  urgent: boolean
+  /** 긴급대여인데 아직 관리자가 처리하지 않음 */
+  needsPostApproval: boolean
+}
+
+export type ReservationAction = 'approve' | 'reject' | 'checkout' | 'return' | 'cancel'
+
+/** 관리자 통계 화면용 목 타입. 3단계에서 관리자 API 타입으로 바꾼다 */
 export interface AdminRental {
   id: string
   user: string

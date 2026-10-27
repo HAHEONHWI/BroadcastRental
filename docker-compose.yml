@@ -28,6 +28,8 @@ services:
       # 비어 있으면 관리자 계정을 만들지 않고 경고만 남긴다 (.env에 꼭 설정)
       ADMIN_LOGIN_ID: ${ADMIN_LOGIN_ID:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      # 비어 있으면 알림은 로그로만 남긴다
+      DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL:-}
     volumes:
       - uploads:/app/uploads
     depends_on:

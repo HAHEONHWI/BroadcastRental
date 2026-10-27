@@ -1,8 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useApp } from '../auth/AppContext'
 import { ApiError, adminApi, api } from './client'
+import type { RentalStatus } from './types'
 
 /** 관리자 장비·통계 화면은 3단계까지 목 데이터를 쓴다 */
+export const useAdminReservations = (statuses: RentalStatus[]) =>
+  useQuery({ queryKey: ['admin', 'reservations', statuses], queryFn: () => adminApi.reservations(statuses) })
+export const useReservationSummary = () => useQuery({ queryKey: ['admin', 'reservations', 'summary'], queryFn: adminApi.reservationSummary })
 export const useAdminRentals = () => useQuery({ queryKey: ['admin', 'rentals'], queryFn: adminApi.rentals })
 export const useAdminEquipmentList = () => useQuery({ queryKey: ['admin', 'equipment'], queryFn: adminApi.equipmentList })
 export const useAdminCategories = () => useQuery({ queryKey: ['admin', 'categories'], queryFn: adminApi.categories })

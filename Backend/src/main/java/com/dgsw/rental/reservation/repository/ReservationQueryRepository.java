@@ -4,6 +4,7 @@ import com.dgsw.rental.common.time.AppTime;
 import com.dgsw.rental.equipment.repository.UnitHolds;
 import com.dgsw.rental.reservation.domain.ReservationStatus;
 import com.dgsw.rental.reservation.domain.ReservationType;
+import com.dgsw.rental.reservation.dto.AdminReservationResponse;
 import com.dgsw.rental.reservation.dto.PublicRentalResponse;
 import com.dgsw.rental.reservation.dto.ReservationItemResponse;
 import com.dgsw.rental.reservation.dto.ReservationResponse;
@@ -28,6 +29,18 @@ public class ReservationQueryRepository {
 
 	/** 장비가 실제로 나가 있거나 곧 나갈 상태. 홈 "대여 현황"에 보여준다 */
 	private static final List<String> ONGOING = List.of("APPROVED", "CHECKED_OUT", "RETURN_REQUESTED", "OVERDUE");
+
+	private static final String ADMIN_SQL = """
+		SELECT r.id, r.rental_no, r.type, r.status, r.start_at, r.end_at, r.purpose, r.urgent_reason, r.note, r.created_at,
+		       r.handled_by, u.id AS user_id, u.name AS user_name, u.login_id, u.position,
+		       CASE WHEN pd.id IS NULL THEN d.name ELSE pd.name || ' ' || d.name END AS department_name
+		FROM reservation r
+		JOIN users u ON u.id = r.user_id
+		LEFT JOIN department d ON d.id = u.department_id
+		LEFT JOIN department pd ON pd.id = d.parent_id
+		%s
+		ORDER BY r.created_at DESC, r.id DESC LIMIT :size OFFSET :offset
+		""";
 
 	private final NamedParameterJdbcTemplate jdbc;
 
@@ -98,6 +111,59 @@ public class ReservationQueryRepository {
 		return withItems(r, itemsOf(List.of(id)).getOrDefault(id, List.of()));
 	}
 
+	public List<AdminReservationResponse> findForAdmin(List<ReservationStatus> statuses, int page, int size) {
+		MapSqlParameterSource params = new MapSqlParameterSource().addValue("size", size).addValue("offset", (long) page * size);
+		String where = "";
+		if (statuses != null && !statuses.isEmpty()) {
+			where = "WHERE r.status IN (:statuses)";
+			params.addValue("statuses", statuses.stream().map(Enum::name).toList());
+		}
+		List<AdminReservationResponse> rows = jdbc.query(ADMIN_SQL.formatted(where), params, (rs, i) -> adminRow(rs, List.of()));
+		Map<Long, List<ReservationItemResponse>> items = itemsOf(rows.stream().map(AdminReservationResponse::id).toList());
+		return rows.stream().map(r -> withItems(r, items.getOrDefault(r.id(), List.of()))).toList();
+	}
+
+	public long countForAdmin(List<ReservationStatus> statuses) {
+		if (statuses == null || statuses.isEmpty()) {
+			return jdbc.queryForObject("SELECT count(*) FROM reservation", Map.of(), Long.class);
+		}
+		return jdbc.queryForObject("SELECT count(*) FROM reservation WHERE status IN (:statuses)",
+			Map.of("statuses", statuses.stream().map(Enum::name).toList()), Long.class);
+	}
+
+	public AdminReservationResponse findForAdmin(long id) {
+		AdminReservationResponse r = jdbc.queryForObject(ADMIN_SQL.formatted("WHERE r.id = :id"),
+			new MapSqlParameterSource("id", id).addValue("size", 1).addValue("offset", 0), (rs, i) -> adminRow(rs, List.of()));
+		return withItems(r, itemsOf(List.of(id)).getOrDefault(id, List.of()));
+	}
+
+	public Map<ReservationStatus, Long> countByStatus() {
+		Map<ReservationStatus, Long> counts = new LinkedHashMap<>();
+		jdbc.query("SELECT status, count(*) AS n FROM reservation GROUP BY status", Map.of(),
+			rs -> {
+				counts.put(ReservationStatus.valueOf(rs.getString("status")), rs.getLong("n"));
+			});
+		return counts;
+	}
+
+	/** 반납 예정일이 지난 대여중 건을 연체로 바꾸고 바뀐 건의 대여 번호와 신청자를 돌려준다 */
+	public List<String[]> markOverdue(OffsetDateTime now) {
+		return jdbc.query("""
+			UPDATE reservation r SET status = 'OVERDUE', updated_at = now()
+			FROM users u
+			WHERE u.id = r.user_id AND r.status = 'CHECKED_OUT' AND r.end_at <= :now
+			RETURNING r.rental_no, u.name, u.login_id
+			""", Map.of("now", now), (rs, i) -> new String[] {rs.getString("rental_no"), rs.getString("name"), rs.getString("login_id")});
+	}
+
+	/** [from, to) 사이에 반납 예정인 대여중 건: 대여 번호, 이름, 아이디 */
+	public List<String[]> findDueBetween(OffsetDateTime from, OffsetDateTime to) {
+		return jdbc.query("""
+			SELECT r.rental_no, u.name, u.login_id FROM reservation r JOIN users u ON u.id = r.user_id
+			WHERE r.status = 'CHECKED_OUT' AND r.end_at > :from AND r.end_at <= :to ORDER BY r.end_at
+			""", Map.of("from", from, "to", to), (rs, i) -> new String[] {rs.getString("rental_no"), rs.getString("name"), rs.getString("login_id")});
+	}
+
 	/** 진행 중인 대여를 시작일이 빠른 순으로 */
 	public List<PublicRentalResponse> findOngoing(int limit) {
 		List<PublicRentalResponse> rows = jdbc.query("""
@@ -140,6 +206,20 @@ public class ReservationQueryRepository {
 			ReservationStatus.valueOf(rs.getString("status")),
 			startDate(rs.getObject("start_at", OffsetDateTime.class)), endDate(rs.getObject("end_at", OffsetDateTime.class)),
 			rs.getString("purpose"), rs.getString("urgent_reason"), rs.getString("note"), items, rs.getObject("created_at", OffsetDateTime.class));
+	}
+
+	private static AdminReservationResponse adminRow(ResultSet rs, List<ReservationItemResponse> items) throws SQLException {
+		ReservationType type = ReservationType.valueOf(rs.getString("type"));
+		return new AdminReservationResponse(rs.getLong("id"), rs.getString("rental_no"), type, ReservationStatus.valueOf(rs.getString("status")),
+			startDate(rs.getObject("start_at", OffsetDateTime.class)), endDate(rs.getObject("end_at", OffsetDateTime.class)),
+			rs.getString("purpose"), rs.getString("urgent_reason"), rs.getString("note"), items,
+			rs.getLong("user_id"), rs.getString("user_name"), rs.getString("login_id"), rs.getString("department_name"), rs.getString("position"),
+			type == ReservationType.URGENT && rs.getObject("handled_by") == null, rs.getObject("created_at", OffsetDateTime.class));
+	}
+
+	private static AdminReservationResponse withItems(AdminReservationResponse r, List<ReservationItemResponse> items) {
+		return new AdminReservationResponse(r.id(), r.rentalNo(), r.type(), r.status(), r.start(), r.end(), r.purpose(), r.urgentReason(), r.note(),
+			items, r.userId(), r.userName(), r.userLoginId(), r.departmentName(), r.position(), r.needsPostApproval(), r.createdAt());
 	}
 
 	private static ReservationResponse withItems(ReservationResponse r, List<ReservationItemResponse> items) {

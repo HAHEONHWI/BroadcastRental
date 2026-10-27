@@ -4,6 +4,7 @@ import { CATEGORIES, DEPARTMENTS, EQUIPMENT, LOCATIONS, MOCK_TODAY, RENTALS } fr
 import type {
   AdminEquipment,
   AdminRental,
+  AdminReservation,
   Category,
   Department,
   Equipment,
@@ -15,6 +16,7 @@ import type {
   Rental,
   RentalStatus,
   RentRequest,
+  ReservationAction,
   Role,
   Schedule,
   SignupRequest,
@@ -115,16 +117,28 @@ const toRental = (r: Schemas['ReservationResponse'] | Schemas['PublicRentalRespo
   }
 }
 
-const toNotice = (n: Schemas['NoticeResponse']): Notice => ({ id: n.id, tag: n.tag, title: n.title, body: n.body, date: dot(localDate(n.createdAt)) })
-
-/** 대여 상태 전이. 허용되지 않은 전이는 409 */
-const TRANSITIONS: Record<string, { from: RentalStatus[]; to: RentalStatus }> = {
-  approve: { from: ['결재중'], to: '승인' },
-  reject: { from: ['결재중'], to: '반려' },
-  checkout: { from: ['승인'], to: '대여중' },
-  return: { from: ['대여중', '반납신청', '연체'], to: '반납완료' },
-  cancel: { from: ['결재중', '승인'], to: '취소' },
+const toAdminReservation = (r: Schemas['AdminReservationResponse']): AdminReservation => {
+  const base = toRental({ ...r })
+  return {
+    id: r.id,
+    no: r.rentalNo,
+    user: r.userName,
+    loginId: r.userLoginId,
+    dept: [r.departmentName, r.position].filter(Boolean).join(' · ') || '-',
+    equipmentName: base.equipmentName,
+    qty: base.qty,
+    start: r.start,
+    end: r.end,
+    status: base.status,
+    urgent: r.type === 'URGENT',
+    needsPostApproval: r.needsPostApproval,
+  }
 }
+
+/** 화면 상태(한글) → API 상태 */
+export const RENTAL_STATUS_API = Object.fromEntries(Object.entries(RENTAL_STATUS).map(([k, v]) => [v, k])) as Record<RentalStatus, Schemas['ReservationResponse']['status']>
+
+const toNotice = (n: Schemas['NoticeResponse']): Notice => ({ id: n.id, tag: n.tag, title: n.title, body: n.body, date: dot(localDate(n.createdAt)) })
 
 export const api = {
   login: (loginId: string, password: string): Promise<User> =>
@@ -183,19 +197,18 @@ export const api = {
 
 /** 관리자 전용 API (/api/admin/**) */
 export const adminApi = {
-  // 대여 처리 (3단계까지 목 데이터)
+  // 대여 처리
+  reservations: async (statuses: RentalStatus[]) =>
+    (await unwrap(http.GET('/api/admin/reservations', { params: { query: { status: statuses.map((s) => RENTAL_STATUS_API[s]), size: 200 } } }))).content.map(
+      toAdminReservation,
+    ),
+  reservationSummary: () => unwrap(http.GET('/api/admin/reservations/summary')),
+  handleReservation: async ({ id, action }: { id: number; action: ReservationAction; no?: string }) =>
+    toAdminReservation(await unwrap(http.PATCH('/api/admin/reservations/{id}/{action}', { params: { path: { id, action } } }))),
+  /** 보냈으면 true (알림 채널이 없으면 false) */
+  remind: async (id: number) => (await unwrap(http.POST('/api/admin/reservations/{id}/remind', { params: { path: { id } } }))).sent,
+  // 통계 화면용 목 데이터 (4단계에서 통계 API로 바꾼다)
   rentals: (): Promise<AdminRental[]> => wait([...db.rentals]),
-  transitionRental: async ({ id, action }: { id: string; action: keyof typeof TRANSITIONS }) => {
-    const r = findOr404(db.rentals, (x) => x.id === id, '대여')
-    const t = TRANSITIONS[action]
-    if (!t.from.includes(r.status)) throw new ApiError('INVALID_STATE', `${r.status} 상태에서는 처리할 수 없습니다.`)
-    const eq = db.equipment.find((e) => e.id === r.equipmentId)
-    if (eq && action === 'checkout') eq.avail = Math.max(0, eq.avail - r.qty)
-    if (eq && action === 'return') eq.avail = Math.min(eq.qty, eq.avail + r.qty)
-    r.status = t.to
-    log('대여', `${r.id} ${t.to}`)
-    return wait(undefined)
-  },
 
   // 장비 (3단계까지 목 데이터)
   equipmentList: () => wait([...db.equipment]),

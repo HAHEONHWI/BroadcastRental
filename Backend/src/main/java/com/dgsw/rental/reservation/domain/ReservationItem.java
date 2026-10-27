@@ -51,4 +51,12 @@ public class ReservationItem {
 		this.endAt = reservation.getEndAt();
 		this.active = active;
 	}
+
+	void activate() {
+		this.active = true;
+	}
+
+	void deactivate() {
+		this.active = false;
+	}
 }

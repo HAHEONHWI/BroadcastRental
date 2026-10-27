@@ -89,16 +89,56 @@ public class Reservation extends BaseTimeEntity {
 	}
 
 	public void cancel() {
-		if (status != ReservationStatus.REQUESTED) {
-			throw new ApiException(ErrorCode.INVALID_STATE, "승인 전에만 취소할 수 있습니다.");
-		}
+		require(status == ReservationStatus.REQUESTED, "승인 전에만 취소할 수 있습니다.");
 		status = ReservationStatus.CANCELED;
 	}
 
+	/** 관리자 승인. 잡아 둔 유닛을 활성화하므로 겹치는 승인 예약이 있으면 DB 제약(no_overlap)이 막는다 */
+	public void approve(Long adminId) {
+		require(status == ReservationStatus.REQUESTED, "승인 대기 중인 신청만 승인할 수 있습니다.");
+		status = ReservationStatus.APPROVED;
+		items.forEach(ReservationItem::activate);
+		handledBy = adminId;
+	}
+
+	public void reject(Long adminId) {
+		require(status == ReservationStatus.REQUESTED, "승인 대기 중인 신청만 반려할 수 있습니다.");
+		status = ReservationStatus.REJECTED;
+		handledBy = adminId;
+	}
+
+	/** 출고(장비 전달). 긴급대여는 이때 처리한 관리자가 사후 승인한 것으로 본다 */
+	public void checkout(Long adminId) {
+		require(status == ReservationStatus.APPROVED, "승인된 대여만 출고할 수 있습니다.");
+		status = ReservationStatus.CHECKED_OUT;
+		handledBy = adminId;
+	}
+
+	public void markReturned(Long adminId) {
+		require(status == ReservationStatus.CHECKED_OUT || status == ReservationStatus.RETURN_REQUESTED || status == ReservationStatus.OVERDUE,
+			"대여 중인 장비만 반납 처리할 수 있습니다.");
+		status = ReservationStatus.RETURNED;
+		items.forEach(ReservationItem::deactivate);
+		handledBy = adminId;
+	}
+
+	/** 관리자 취소. 출고 전(승인 대기, 승인)까지만 */
+	public void cancelByAdmin(Long adminId) {
+		require(status == ReservationStatus.REQUESTED || status == ReservationStatus.APPROVED, "출고 전에만 취소할 수 있습니다.");
+		status = ReservationStatus.CANCELED;
+		items.forEach(ReservationItem::deactivate);
+		handledBy = adminId;
+	}
+
 	public void requestReturn() {
-		if (status != ReservationStatus.CHECKED_OUT && status != ReservationStatus.OVERDUE) {
-			throw new ApiException(ErrorCode.INVALID_STATE, "대여 중인 장비만 반납 신청할 수 있습니다.");
-		}
+		require(status == ReservationStatus.CHECKED_OUT || status == ReservationStatus.OVERDUE, "대여 중인 장비만 반납 신청할 수 있습니다.");
 		status = ReservationStatus.RETURN_REQUESTED;
+	}
+
+	/** 허용되지 않는 상태 변경은 409 INVALID_STATE */
+	private static void require(boolean allowed, String message) {
+		if (!allowed) {
+			throw new ApiException(ErrorCode.INVALID_STATE, message);
+		}
 	}
 }

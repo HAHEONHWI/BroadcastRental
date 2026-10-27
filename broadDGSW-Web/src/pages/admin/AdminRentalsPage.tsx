@@ -2,8 +2,8 @@ import { Warning } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { adminApi, today } from '../../api/client'
-import { useAdminAction, useAdminRentals } from '../../api/adminQueries'
-import type { AdminRental as Rental, RentalStatus } from '../../api/types'
+import { useAdminAction, useAdminReservations, useReservationSummary } from '../../api/adminQueries'
+import type { RentalStatus } from '../../api/types'
 import { useApp } from '../../auth/AppContext'
 import { AdminOnly, ConfirmDialog, TableBox } from '../../components/admin'
 import { Empty, PageHeader, Tabs } from '../../components/ui'
@@ -11,35 +11,34 @@ import { RENTAL_TAG, dday, isActive, period } from '../../lib/format'
 
 type Tab = 'approve' | 'checkout' | 'return' | 'overdue' | 'history' | 'all'
 
-const FILTER: Record<Tab, (r: Rental) => boolean> = {
-  approve: (r) => r.status === '결재중',
-  checkout: (r) => r.status === '승인',
-  return: (r) => ['대여중', '반납신청', '연체'].includes(r.status),
-  overdue: (r) => r.status === '연체',
-  history: (r) => ['반납완료', '취소', '반려'].includes(r.status),
-  all: (r) => r.status !== '작성중',
+/** 탭마다 보여줄 상태. 빈 배열이면 전체 */
+const TAB_STATUSES: Record<Tab, RentalStatus[]> = {
+  approve: ['결재중'],
+  checkout: ['승인'],
+  return: ['대여중', '반납신청', '연체'],
+  overdue: ['연체'],
+  history: ['반납완료', '취소', '반려'],
+  all: [],
 }
 
-const count = (rows: Rental[], s: RentalStatus) => rows.filter((r) => r.status === s).length
+const ACTION_LABEL = { approve: '승인', reject: '반려', checkout: '출고 처리', return: '반납 처리', cancel: '취소' }
 
 export function AdminRentalsPage() {
   const [params, setParams] = useSearchParams()
   const tab = (params.get('tab') as Tab) ?? 'approve'
-  const { data: rentals = [] } = useAdminRentals()
+  const { data: rows = [], isPending } = useAdminReservations(TAB_STATUSES[tab])
+  const { data: s } = useReservationSummary()
   const { showToast } = useApp()
   const [confirm, setConfirm] = useState<{ message: string; run: () => void } | null>(null)
-  const act = useAdminAction(adminApi.transitionRental, ({ id, action }) => {
-    const label = { approve: '승인', reject: '반려', checkout: '출고 처리', return: '반납 처리', cancel: '취소' }[action]
-    return `${id} ${label} 완료`
-  })
+  const act = useAdminAction(adminApi.handleReservation, ({ no, action }) => `${no} ${ACTION_LABEL[action]} 완료`)
+  const remind = useAdminAction(adminApi.remind)
   const T = today()
-  const rows = rentals.filter(FILTER[tab])
   const summary: [string, number][] = [
-    ['승인 대기', count(rentals, '결재중')],
-    ['출고 대기', count(rentals, '승인')],
-    ['대여중', count(rentals, '대여중')],
-    ['반납 신청', count(rentals, '반납신청')],
-    ['연체', count(rentals, '연체')],
+    ['승인 대기', s?.requested ?? 0],
+    ['출고 대기', s?.approved ?? 0],
+    ['대여중', s?.checkedOut ?? 0],
+    ['반납 신청', s?.returnRequested ?? 0],
+    ['연체', s?.overdue ?? 0],
   ]
 
   return (
@@ -47,7 +46,7 @@ export function AdminRentalsPage() {
       <PageHeader title="대여 관리" roleTag="관리자" desc="대여 신청 승인과 출고·반납, 연체, 취소를 처리합니다." />
       <Tabs
         tabs={[
-          ['approve', '승인 대기', count(rentals, '결재중')],
+          ['approve', '승인 대기', s?.requested ?? 0],
           ['checkout', '승인 · 출고 처리'],
           ['return', '반납 처리'],
           ['overdue', '연체 관리'],
@@ -68,7 +67,7 @@ export function AdminRentalsPage() {
       {tab === 'overdue' && (
         <div className="flex items-center gap-2.5 rounded-[10px] px-3.5 py-3 text-sm text-n-200 shadow-[inset_0_0_0_1px_var(--color-accent-700)]">
           <Warning size={18} color="var(--color-accent)" />
-          연체 장비는 매일 09:00에 신청자와 담당 교사에게 자동 알림이 발송됩니다. 3회 이상 연체 시 30일간 대여가 제한됩니다.
+          반납 기한이 지난 대여는 매시 정각에 연체로 바뀌고 알림이 발송됩니다. 반납 독촉은 알림 설정의 연체 알림을 따릅니다.
         </div>
       )}
       <TableBox minWidth={900}>
@@ -79,9 +78,9 @@ export function AdminRentalsPage() {
             return (
               <tr key={r.id}>
                 <td className="text-sm text-n-400">
-                  <div className="flex flex-col items-start gap-1">{r.id}{r.urgent && <span className="tag tag-danger">긴급 · 사후승인</span>}</div>
+                  <div className="flex flex-col items-start gap-1">{r.no}{r.urgent && <span className="tag tag-danger">{r.needsPostApproval ? '긴급 · 사후승인' : '긴급'}</span>}</div>
                 </td>
-                <td><div className="flex flex-col"><span>{r.user}</span><span className="text-[13px] text-n-500">{r.dept}</span></div></td>
+                <td><div className="flex flex-col"><span>{r.user} <span className="text-[13px] text-n-500">{r.loginId}</span></span><span className="text-[13px] text-n-500">{r.dept}</span></div></td>
                 <td>{r.equipmentName} <span className="text-n-500">×{r.qty}</span></td>
                 <td>{period(r.start, r.end)}</td>
                 <td style={{ color: d?.color }}>{d?.label ?? '-'}</td>
@@ -89,17 +88,17 @@ export function AdminRentalsPage() {
                 <td>
                   <div className="flex justify-end gap-1">
                     {(r.status === '결재중' || r.status === '승인') && (
-                      <button className="btn btn-ghost text-[13px] text-n-400" onClick={() => setConfirm({ message: `${r.id} (${r.user}) 대여를 취소합니다. 신청자에게 알림이 발송됩니다.`, run: () => act.mutate({ id: r.id, action: 'cancel' }) })}>취소</button>
+                      <button className="btn btn-ghost text-[13px] text-n-400" onClick={() => setConfirm({ message: `${r.no} (${r.user}) 대여를 취소합니다.`, run: () => act.mutate({ id: r.id, no: r.no, action: 'cancel' }) })}>취소</button>
                     )}
                     {r.status === '결재중' && (
                       <>
-                        <button className="btn btn-secondary px-2.5 py-1 text-[13px]" onClick={() => setConfirm({ message: `${r.id} (${r.user}) 신청을 반려합니다.`, run: () => act.mutate({ id: r.id, action: 'reject' }) })}>반려</button>
-                        <button className="btn btn-primary px-2.5 py-1 text-[13px]" onClick={() => act.mutate({ id: r.id, action: 'approve' })}>승인</button>
+                        <button className="btn btn-secondary px-2.5 py-1 text-[13px]" onClick={() => setConfirm({ message: `${r.no} (${r.user}) 신청을 반려합니다.`, run: () => act.mutate({ id: r.id, no: r.no, action: 'reject' }) })}>반려</button>
+                        <button className="btn btn-primary px-2.5 py-1 text-[13px]" onClick={() => act.mutate({ id: r.id, no: r.no, action: 'approve' })}>승인</button>
                       </>
                     )}
-                    {r.status === '승인' && tab !== 'history' && <button className="btn btn-primary px-2.5 py-1 text-[13px]" onClick={() => act.mutate({ id: r.id, action: 'checkout' })}>출고 처리</button>}
-                    {r.status === '연체' && <button className="btn btn-secondary px-2.5 py-1 text-[13px]" onClick={() => showToast(`${r.user}님에게 반납 독촉 알림을 보냈습니다`)}>반납 독촉</button>}
-                    {['대여중', '반납신청', '연체'].includes(r.status) && <button className="btn btn-primary px-2.5 py-1 text-[13px]" onClick={() => act.mutate({ id: r.id, action: 'return' })}>반납 처리</button>}
+                    {r.status === '승인' && tab !== 'history' && <button className="btn btn-primary px-2.5 py-1 text-[13px]" onClick={() => act.mutate({ id: r.id, no: r.no, action: 'checkout' })}>출고 처리</button>}
+                    {r.status === '연체' && <button className="btn btn-secondary px-2.5 py-1 text-[13px]" onClick={() => remind.mutate(r.id, { onSuccess: (sent) => showToast(sent ? `${r.user}님에게 반납 독촉 알림을 보냈습니다` : '알림 채널이 설정되지 않아 기록만 남겼습니다') })}>반납 독촉</button>}
+                    {['대여중', '반납신청', '연체'].includes(r.status) && <button className="btn btn-primary px-2.5 py-1 text-[13px]" onClick={() => act.mutate({ id: r.id, no: r.no, action: 'return' })}>반납 처리</button>}
                   </div>
                 </td>
               </tr>
@@ -107,7 +106,7 @@ export function AdminRentalsPage() {
           })}
         </tbody>
       </TableBox>
-      {rows.length === 0 && <Empty>처리할 대여가 없습니다.</Empty>}
+      {!isPending && rows.length === 0 && <Empty>처리할 대여가 없습니다.</Empty>}
       {confirm && <ConfirmDialog message={confirm.message} onConfirm={confirm.run} onClose={() => setConfirm(null)} />}
     </AdminOnly>
   )

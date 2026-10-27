@@ -4,6 +4,8 @@ import com.dgsw.rental.common.dto.PageResponse;
 import com.dgsw.rental.common.error.ApiException;
 import com.dgsw.rental.common.error.ErrorCode;
 import com.dgsw.rental.common.time.AppTime;
+import com.dgsw.rental.notify.NotificationService;
+import com.dgsw.rental.notify.NotifyKind;
 import com.dgsw.rental.reservation.domain.RentalPolicy;
 import com.dgsw.rental.reservation.domain.Reservation;
 import com.dgsw.rental.reservation.domain.ReservationStatus;
@@ -36,6 +38,7 @@ public class ReservationService {
 
 	private final ReservationRepository reservationRepository;
 	private final ReservationQueryRepository reservationQueryRepository;
+	private final NotificationService notificationService;
 
 	/** 기간 규칙을 확인하고, 장비마다 그 기간에 비어 있는 유닛을 배정한다. 모자라면 409 RESERVATION_CONFLICT */
 	@Transactional
@@ -69,7 +72,11 @@ public class ReservationService {
 		String rentalNo = "R-%s-%03d".formatted(AppTime.today().format(RENTAL_NO_MONTH), reservationQueryRepository.nextRentalSeq());
 		Reservation reservation = reservationRepository.saveAndFlush(Reservation.create(rentalNo, userId, req.type(), from, to,
 			req.purpose().trim(), blankToNull(req.urgentReason()), blankToNull(req.note()), unitIds));
-		return reservationQueryRepository.findById(reservation.getId());
+		ReservationResponse created = reservationQueryRepository.findById(reservation.getId());
+		if (req.type() == ReservationType.NORMAL) {
+			notificationService.send(NotifyKind.APPROVAL_REQUEST, "[승인 요청] %s 대여 신청이 들어왔습니다. (%s ~ %s)".formatted(rentalNo, req.start(), req.end()));
+		}
+		return created;
 	}
 
 	public PageResponse<ReservationResponse> mine(long userId, ReservationStatus status, int page, int size) {

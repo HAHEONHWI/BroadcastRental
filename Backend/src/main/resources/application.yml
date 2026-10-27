@@ -37,6 +37,9 @@ springdoc:
     path: /api/swagger-ui
 
 app:
+  notify:
+    # 비어 있으면 알림은 로그로만 남긴다
+    discord-webhook-url: ${DISCORD_WEBHOOK_URL:}
   initial-admin:
     login-id: ${ADMIN_LOGIN_ID:}
     password: ${ADMIN_PASSWORD:}
