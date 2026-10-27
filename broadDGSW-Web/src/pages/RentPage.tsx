@@ -150,7 +150,7 @@ export function RentPage() {
                   <t.icon size={22} />
                 </span>
                 <span className="flex flex-1 flex-col gap-1">
-                  <span className="text-[clamp(18px,1.6vw,21px)] font-bold tracking-[-0.02em]">{t.label}</span>
+                  <span className="text-[clamp(17px,1.28vw,17px)] font-bold tracking-[-0.02em]">{t.label}</span>
                   <span className="text-sm text-n-400">{t.desc}</span>
                 </span>
                 {on ? <RadioButton size={22} weight="fill" color={t.color} /> : <Circle size={22} color="var(--color-neutral-600)" />}
@@ -170,7 +170,7 @@ export function RentPage() {
                 {state === 'done' ? <Check /> : n}
               </span>
               <span className="text-sm" style={{ color: state === 'todo' ? 'var(--color-neutral-500)' : 'var(--color-text)' }}>{label}</span>
-              {n < STEPS.length && <span className="h-px w-[clamp(12px,3vw,40px)] bg-n-700" />}
+              {n < STEPS.length && <span className="h-px w-[clamp(12px,2.4vw,32px)] bg-n-700" />}
             </li>
           )
         })}
@@ -202,9 +202,9 @@ export function RentPage() {
               )
             })}
           </section>
-          <aside className="sticky top-[96px] flex flex-col gap-2.5 rounded-2xl bg-surface p-4 shadow-[0_0_0_1px_#eceef2] max-[899px]:static">
+          <aside className="sticky top-[86px] flex flex-col gap-2.5 rounded-2xl bg-surface p-4 shadow-[0_0_0_1px_#eceef2] max-[899px]:static">
             <div className="flex items-center justify-between">
-              <h4 className="m-0 text-[clamp(18px,1.7vw,22px)] font-bold">선택한 장비</h4>
+              <h4 className="m-0 text-[clamp(18px,1.36vw,18px)] font-bold">선택한 장비</h4>
               <span className="text-[13px] text-n-500">{cart.length}종 · {cartQty}대</span>
             </div>
             {cartV.map((c) => (
@@ -231,8 +231,8 @@ export function RentPage() {
       )}
 
       {step === 2 && (
-        <section className="flex max-w-[880px] flex-col gap-4 rounded-2xl bg-surface p-[clamp(16px,2.4vw,24px)]">
-          <h4 className="m-0 text-[clamp(20px,2vw,24px)] font-bold">대여신청서 작성</h4>
+        <section className="flex max-w-[880px] flex-col gap-4 rounded-2xl bg-surface p-[clamp(16px,1.92vw,19px)]">
+          <h4 className="m-0 text-[clamp(19px,1.6vw,19px)] font-bold">대여신청서 작성</h4>
           <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-3">
             <div className="field"><label>신청자</label><input className="input" value={`${user.name} (${user.loginId})`} readOnly /></div>
             <div className="field"><label>소속</label><input className="input" value={user.departmentName ?? '-'} readOnly /></div>
@@ -267,7 +267,7 @@ export function RentPage() {
       )}
 
       {step === 3 && (
-        <section className="flex max-w-[880px] flex-col gap-[18px] rounded-2xl bg-surface p-[clamp(16px,2.6vw,28px)] shadow-[0_0_0_1px_#eceef2]">
+        <section className="flex max-w-[880px] flex-col gap-[18px] rounded-2xl bg-surface p-[clamp(16px,2.08vw,22px)] shadow-[0_0_0_1px_#eceef2]">
           <div className="flex flex-col gap-1">
             <span className="text-xs tracking-[0.06em]" style={{ color: RT.color }}>{type === '긴급' ? '긴급대여 · 사용 후 승인' : '대여 신청 · 관리자 승인 필요'}</span>
             <h3 className="m-0 text-[22px]">장비 대여 신청서</h3>
@@ -299,7 +299,7 @@ export function RentPage() {
       )}
 
       {step === 4 && done && (
-        <section className="flex max-w-[640px] flex-col gap-3.5 rounded-[10px] p-[clamp(20px,3vw,32px)]" style={{ background: 'linear-gradient(140deg,var(--color-accent-900),var(--color-surface) 65%)' }}>
+        <section className="flex max-w-[640px] flex-col gap-3.5 rounded-[10px] p-[clamp(20px,2.4vw,26px)]" style={{ background: 'linear-gradient(140deg,var(--color-accent-900),var(--color-surface) 65%)' }}>
           <span className="grid h-11 w-11 place-items-center rounded-full border border-solid border-accent text-accent"><CheckCircle size={22} /></span>
           <h3 className="m-0 text-2xl">{done.urgent ? '긴급대여가 접수되었습니다' : '대여신청이 접수되었습니다'}</h3>
           <p className="m-0 text-[15px] text-n-300">

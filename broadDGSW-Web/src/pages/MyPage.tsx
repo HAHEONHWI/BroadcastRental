@@ -130,7 +130,7 @@ function Favorites() {
     <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,220px),1fr))] gap-3">
       {list.map((e) => (
         <div key={e.id} className="flex flex-col gap-1 rounded-2xl bg-card p-3 hover:shadow-md">
-          <button onClick={() => navigate(`/equipment/${e.id}`)} aria-label={`${e.name} 상세 보기`} className="grid aspect-[1.3/1] cursor-pointer place-items-center rounded-[10px] border-0 bg-white p-0 text-n-600 hover:text-accent">
+          <button onClick={() => navigate(`/equipment/${e.id}`)} aria-label={`${e.name} 상세 보기`} className="grid aspect-[1.3/1] cursor-pointer place-items-center overflow-hidden rounded-[10px] border-0 bg-white p-0 text-n-600 hover:text-accent">
             <EquipmentThumb eq={e} />
           </button>
           <div className="flex flex-col gap-1.5 px-1 pt-2.5 pb-0.5">
@@ -138,7 +138,7 @@ function Favorites() {
               <span className={EQUIPMENT_TAG[e.status]}>{e.status}</span>
               <button className="btn btn-ghost px-1 py-0.5 text-danger" onClick={() => fav.toggle(e.id)} aria-label="관심 해제"><Heart size={16} weight="fill" /></button>
             </div>
-            <span className="text-[clamp(18px,1.6vw,21px)] font-bold tracking-[-0.02em]">{e.name}</span>
+            <span className="text-[clamp(17px,1.28vw,17px)] font-bold tracking-[-0.02em]">{e.name}</span>
             <span className="text-[13px] text-n-500">가능 {e.avail} / {e.qty} · {e.location}</span>
             <button className="btn btn-primary mt-1" disabled={e.status !== '대여가능' || e.avail === 0} onClick={() => navigate(`/rent?add=${e.id}`)}>대여신청</button>
           </div>

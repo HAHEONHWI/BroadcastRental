@@ -43,8 +43,8 @@ export function EquipmentDetailPage() {
       </button>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,340px),1fr))] items-start gap-5">
         <div className="flex flex-col gap-2.5">
-          <div className="grid aspect-[4/3] place-items-center rounded-[20px] bg-white text-n-600 shadow-[inset_0_0_0_1px_var(--color-neutral-800)]">
-            <EquipmentThumb eq={eq} imgWidth="70%" iconSize={96} />
+          <div className="grid aspect-[4/3] place-items-center overflow-hidden rounded-[20px] bg-white text-n-600 shadow-[inset_0_0_0_1px_var(--color-neutral-800)]">
+            <EquipmentThumb eq={eq} iconSize={96} />
           </div>
           <span className="text-xs text-n-500">장비 사진 · {eq.assetNo}</span>
         </div>
@@ -54,7 +54,7 @@ export function EquipmentDetailPage() {
               <span className={EQUIPMENT_TAG[eq.status]}>{eq.status}</span>
               <span className="tag tag-neutral">{eq.category}</span>
             </div>
-            <h2 className="m-0 text-[clamp(26px,3.6vw,46px)] font-bold">{eq.name}</h2>
+            <h2 className="m-0 text-[clamp(26px,2.88vw,37px)] font-bold">{eq.name}</h2>
             <span className="text-sm text-n-400">{eq.model} · {eq.assetNo}</span>
           </div>
           <div className="grid grid-cols-3 gap-2">
@@ -96,7 +96,7 @@ export function EquipmentDetailPage() {
       </div>
       <section className="flex flex-col gap-2.5 rounded-2xl bg-surface p-[18px]">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h4 className="m-0 text-[clamp(18px,1.7vw,22px)] font-bold">대여 가능 일정</h4>
+          <h4 className="m-0 text-[clamp(18px,1.36vw,18px)] font-bold">대여 가능 일정</h4>
           <div className="flex flex-wrap gap-3 text-xs text-n-400">
             {LEGEND.map(([k, label]) => (
               <span key={k} className="flex items-center gap-[5px]">

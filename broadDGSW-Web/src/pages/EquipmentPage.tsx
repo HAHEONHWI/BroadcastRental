@@ -103,7 +103,7 @@ function DesktopList({ list }: { list: Equipment[] }) {
         <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,220px),1fr))] gap-3">
           {rows.map((e) => (
             <div key={e.id} className="flex flex-col gap-1 rounded-2xl bg-card p-3 hover:shadow-md">
-              <button onClick={() => navigate(`/equipment/${e.id}`)} aria-label={`${e.name} 상세 보기`} className="grid aspect-[1.3/1] cursor-pointer place-items-center rounded-[10px] border-0 bg-white p-0 text-n-600 hover:text-accent">
+              <button onClick={() => navigate(`/equipment/${e.id}`)} aria-label={`${e.name} 상세 보기`} className="grid aspect-[1.3/1] cursor-pointer place-items-center overflow-hidden rounded-[10px] border-0 bg-white p-0 text-n-600 hover:text-accent">
                 <EquipmentThumb eq={e} />
               </button>
               <div className="flex flex-1 flex-col gap-[5px] px-1 pt-2.5 pb-0.5">
@@ -111,7 +111,7 @@ function DesktopList({ list }: { list: Equipment[] }) {
                   <span className={EQUIPMENT_TAG[e.status]}>{e.status}</span>
                   <FavButton id={e.id} />
                 </div>
-                <button onClick={() => navigate(`/equipment/${e.id}`)} className="cursor-pointer border-0 bg-transparent p-0 text-left font-[inherit] text-[clamp(18px,1.6vw,21px)] font-bold tracking-[-0.02em] text-ink hover:text-accent">
+                <button onClick={() => navigate(`/equipment/${e.id}`)} className="cursor-pointer border-0 bg-transparent p-0 text-left font-[inherit] text-[clamp(17px,1.28vw,17px)] font-bold tracking-[-0.02em] text-ink hover:text-accent">
                   {e.name}
                 </button>
                 <span className="text-[13px] text-n-500">{e.assetNo} · {e.category}</span>
@@ -186,8 +186,8 @@ function MobileList({ list }: { list: Equipment[] }) {
       <div className="-mt-4 flex flex-col">
         {sorted.map((e) => (
           <button key={e.id} onClick={() => navigate(`/equipment/${e.id}`)} className="flex cursor-pointer items-center gap-3.5 border-0 border-b border-solid border-n-900 bg-transparent py-3.5 text-left font-[inherit] text-ink">
-            <span className="grid h-14 w-14 flex-none place-items-center rounded-xl bg-surface text-n-500">
-              <EquipmentThumb eq={e} imgWidth="80%" iconSize={24} />
+            <span className="grid h-14 w-14 flex-none place-items-center overflow-hidden rounded-xl bg-surface text-n-500">
+              <EquipmentThumb eq={e} iconSize={24} />
             </span>
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="truncate text-base font-semibold">{e.name}</span>

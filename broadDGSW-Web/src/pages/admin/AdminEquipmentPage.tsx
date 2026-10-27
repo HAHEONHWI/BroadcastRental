@@ -1,6 +1,6 @@
 import { ArrowsClockwise, Barcode, CheckCircle, ClipboardText, Circle, ImageSquare, MapPin, PencilSimple, Plus, Printer, QrCode, Trash, Wrench, X } from '@phosphor-icons/react'
 import QRCode from 'qrcode'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { ApiError, adminApi, today } from '../../api/client'
 import { useAdminAction, useDisposals, useInspections, useLocationDetails, useRepairs, useUnits } from '../../api/adminQueries'
@@ -11,6 +11,7 @@ import { AdminOnly, ConfirmDialog, Panel, SubTabs, TableBox } from '../../compon
 import { CategoryIcon } from '../../components/CategoryIcon'
 import { Empty, EquipmentThumb, PageHeader, Tabs } from '../../components/ui'
 import { EQUIPMENT_TAG, shortDot } from '../../lib/format'
+import { shrinkImage } from '../../lib/image'
 
 type Tab = 'list' | 'catloc' | 'status' | 'qr' | 'repair'
 const STATUSES: EquipmentStatus[] = ['대여가능', '대여중', '수리중', '사용불가', '폐기']
@@ -37,6 +38,43 @@ const toDraft = (e: Equipment): EquipmentDraft => ({
   qty: e.qty,
 })
 
+/** 사진 고르기. 미리보기를 보여주고, 큰 사진은 올리기 전에 줄인다 */
+function PhotoPicker({ eq, preview, onPick, busy }: { eq: { name: string; category: string; imageUrl?: string }; preview?: string; onPick: (file: File) => void; busy?: boolean }) {
+  const [shrinking, setShrinking] = useState(false)
+  return (
+    <div className="field">
+      <label>사진</label>
+      <div className="flex items-center gap-3">
+        <span className="grid h-20 w-20 flex-none place-items-center overflow-hidden rounded-xl bg-surface text-n-500">
+          <EquipmentThumb eq={{ ...eq, imageUrl: preview ?? eq.imageUrl }} iconSize={28} />
+        </span>
+        <label className="btn btn-secondary cursor-pointer" aria-disabled={busy || shrinking}>
+          <ImageSquare />
+          {busy || shrinking ? '올리는 중…' : preview || eq.imageUrl ? '사진 바꾸기' : '사진 고르기'}
+          <input
+            type="file"
+            accept="image/*"
+            className="hidden"
+            disabled={busy || shrinking}
+            onChange={async (e) => {
+              const file = e.target.files?.[0]
+              e.target.value = ''
+              if (!file) return
+              setShrinking(true)
+              try {
+                onPick(await shrinkImage(file))
+              } finally {
+                setShrinking(false)
+              }
+            }}
+          />
+        </label>
+      </div>
+      <span className="text-xs text-n-500">휴대폰 사진도 됩니다. 큰 사진은 자동으로 줄여서 올립니다.</span>
+    </div>
+  )
+}
+
 /** 등록한 장비의 유닛 상태와 사진 (수정할 때만) */
 function UnitsAndImage({ eq }: { eq: Equipment }) {
   const { data: units = [] } = useUnits(eq.id)
@@ -44,29 +82,7 @@ function UnitsAndImage({ eq }: { eq: Equipment }) {
   const upload = useAdminAction(adminApi.uploadEquipmentImage, '사진을 바꿨습니다')
   return (
     <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-3">
-      <div className="field">
-        <label>사진</label>
-        <div className="flex items-center gap-3">
-          <span className="grid h-16 w-16 flex-none place-items-center overflow-hidden rounded-xl bg-surface text-n-500">
-            <EquipmentThumb eq={eq} imgWidth="100%" iconSize={28} />
-          </span>
-          <label className="btn btn-secondary cursor-pointer">
-            <ImageSquare />
-            사진 올리기
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              className="hidden"
-              onChange={(e) => {
-                const file = e.target.files?.[0]
-                if (file) upload.mutate({ id: eq.id, file })
-                e.target.value = ''
-              }}
-            />
-          </label>
-        </div>
-        <span className="text-xs text-n-500">JPG, PNG, WEBP · 5MB 이하</span>
-      </div>
+      <PhotoPicker eq={eq} busy={upload.isPending} onPick={(file) => upload.mutate({ id: eq.id, file })} />
       <div className="field">
         <label>유닛 {units.length}대</label>
         <div className="flex max-h-44 flex-col overflow-y-auto">
@@ -90,7 +106,11 @@ function EquipmentModal({ initial, editing, onClose }: { initial: EquipmentDraft
   const { data: locs = [] } = useLocationDetails()
   const [d, setD] = useState(initial)
   const [err, setErr] = useState('')
+  // 등록할 때 고른 사진. 장비가 만들어진 뒤에 올린다
+  const [photo, setPhoto] = useState<{ file: File; url: string } | null>(null)
+  useEffect(() => () => { if (photo) URL.revokeObjectURL(photo.url) }, [photo])
   const save = useAdminAction(adminApi.saveEquipment, (_, eq) => (initial.id ? `${eq.assetNo} 정보를 수정했습니다` : `${eq.assetNo}로 등록했습니다`))
+  const upload = useAdminAction(adminApi.uploadEquipmentImage)
   const set = (k: keyof EquipmentDraft) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setD({ ...d, [k]: k === 'qty' || k === 'categoryId' || k === 'locationId' ? Number(e.target.value) : e.target.value })
   const submit = () => {
@@ -98,7 +118,14 @@ function EquipmentModal({ initial, editing, onClose }: { initial: EquipmentDraft
     setErr('')
     save.mutate(
       { ...d, name: d.name.trim(), acquiredOn: d.acquiredOn || undefined },
-      { onSuccess: onClose, onError: (e) => setErr(e instanceof ApiError ? e.message : '저장하지 못했습니다.') },
+      {
+        onSuccess: (eq) => {
+          if (!photo) return onClose()
+          // 사진이 실패해도 장비는 등록됐으니 닫는다 (실패 메시지는 토스트로, 수정에서 다시 올린다)
+          upload.mutate({ id: eq.id, file: photo.file }, { onSettled: onClose })
+        },
+        onError: (e) => setErr(e instanceof ApiError ? e.message : '저장하지 못했습니다.'),
+      },
     )
   }
   return (
@@ -117,12 +144,17 @@ function EquipmentModal({ initial, editing, onClose }: { initial: EquipmentDraft
           <div className="field"><label htmlFor="eq-qty">수량</label><input id="eq-qty" className="input" type="number" min={initial.qty} value={d.qty} onChange={set('qty')} /></div>
           <div className="field"><label htmlFor="eq-acq">취득일</label><input id="eq-acq" className="input" type="date" value={d.acquiredOn ?? ''} onChange={set('acquiredOn')} /></div>
         </div>
-        {!initial.id && <p className="m-0 text-[13px] text-n-500">자산번호는 자동으로 붙고, 수량만큼 실물 유닛과 QR이 만들어집니다.</p>}
+        {!initial.id && (
+          <>
+            <PhotoPicker eq={{ name: d.name, category: cats.find((c) => c.id === d.categoryId)?.name ?? '' }} preview={photo?.url} onPick={(file) => setPhoto({ file, url: URL.createObjectURL(file) })} />
+            <p className="m-0 text-[13px] text-n-500">자산번호는 자동으로 붙고, 수량만큼 실물 유닛과 QR이 만들어집니다.</p>
+          </>
+        )}
         {editing && <UnitsAndImage eq={editing} />}
         {err && <span className="text-sm text-danger">{err}</span>}
         <div className="mt-1.5 flex justify-end gap-2">
           <button className="btn btn-secondary" onClick={onClose}>취소</button>
-          <button className="btn btn-primary" onClick={submit} disabled={save.isPending}>저장</button>
+          <button className="btn btn-primary" onClick={submit} disabled={save.isPending || upload.isPending}>{upload.isPending ? '사진 올리는 중…' : '저장'}</button>
         </div>
       </div>
     </div>
@@ -141,7 +173,12 @@ function ListTab({ onEdit }: { onEdit: (e: Equipment) => void }) {
           {list.map((e) => (
             <tr key={e.id}>
               <td className="text-sm text-n-400">{e.assetNo}</td>
-              <td><span className="flex items-center gap-2"><CategoryIcon category={e.category} color="var(--color-neutral-500)" />{e.name}</span></td>
+              <td>
+                <span className="flex items-center gap-2.5">
+                  <span className="grid h-9 w-9 flex-none place-items-center overflow-hidden rounded-lg bg-surface text-n-500"><EquipmentThumb eq={e} iconSize={18} /></span>
+                  {e.name}
+                </span>
+              </td>
               <td>{e.category}</td>
               <td>{e.location}</td>
               <td>{e.avail} / {e.qty}</td>
@@ -364,7 +401,7 @@ function RepairTab() {
       {sub === 'repair' && (
         <>
           <section className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,180px),1fr))] items-end gap-3 rounded-2xl bg-surface p-[18px]">
-            <h4 className="col-span-full m-0 text-[clamp(18px,1.7vw,22px)] font-bold">수리 접수</h4>
+            <h4 className="col-span-full m-0 text-[clamp(18px,1.36vw,18px)] font-bold">수리 접수</h4>
             <div className="field"><label htmlFor="rp-eq">대상 장비</label><select id="rp-eq" className="input" value={repEq} onChange={(e) => setRepForm({ ...repForm, eq: Number(e.target.value), unit: 0 })}>{eqOptions}</select></div>
             <div className="field"><label htmlFor="rp-unit">유닛</label><select id="rp-unit" className="input" value={repUnit} onChange={(e) => setRepForm({ ...repForm, unit: Number(e.target.value) })}>{normalUnits.map((u) => <option key={u.id} value={u.id}>{u.serialNo ?? u.qrCode}</option>)}</select></div>
             <div className="field"><label htmlFor="rp-issue">고장 증상 *</label><input id="rp-issue" className="input" value={repForm.issue} onChange={(e) => setRepForm({ ...repForm, issue: e.target.value })} placeholder="예: 전원 불량" /></div>
@@ -400,7 +437,7 @@ function RepairTab() {
       {sub === 'dispose' && (
         <>
           <section className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] items-end gap-3 rounded-2xl bg-surface p-[18px]">
-            <h4 className="col-span-full m-0 text-[clamp(18px,1.7vw,22px)] font-bold">폐기 요청</h4>
+            <h4 className="col-span-full m-0 text-[clamp(18px,1.36vw,18px)] font-bold">폐기 요청</h4>
             <div className="field"><label htmlFor="dp-eq">대상 장비</label><select id="dp-eq" className="input" value={dispForm.eq || first} onChange={(e) => setDispForm({ ...dispForm, eq: Number(e.target.value) })}>{eqOptions}</select></div>
             <div className="field col-span-2 max-[600px]:col-span-1"><label htmlFor="dp-reason">폐기 사유 *</label><input id="dp-reason" className="input" value={dispForm.reason} onChange={(e) => setDispForm({ ...dispForm, reason: e.target.value })} placeholder="예: 내구연한 경과, 수리 불가" /></div>
             <button className="btn btn-primary min-h-9" disabled={!dispForm.reason.trim() || !first} onClick={() => addDisp.mutate({ equipmentId: dispForm.eq || first, reason: dispForm.reason.trim() }, { onSuccess: () => setDispForm({ ...dispForm, reason: '' }) })}>

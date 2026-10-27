@@ -13,7 +13,7 @@ export function AdminOnly({ children }: { children: ReactNode }) {
 export function Panel({ title, children, className = '' }: { title?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <section className={`flex min-w-0 flex-col gap-2 rounded-2xl bg-surface p-[18px] ${className}`}>
-      {title && <h4 className="m-0 text-[clamp(18px,1.7vw,22px)] font-bold">{title}</h4>}
+      {title && <h4 className="m-0 text-[clamp(18px,1.36vw,18px)] font-bold">{title}</h4>}
       {children}
     </section>
   )

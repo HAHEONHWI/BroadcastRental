@@ -6,10 +6,10 @@ export function PageHeader({ title, desc, actions, roleTag }: { title: string; d
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div className="flex min-w-0 flex-col gap-1">
         <div className="flex items-center gap-2">
-          <h2 className="m-0 text-[clamp(28px,3.4vw,44px)] font-bold">{title}</h2>
+          <h2 className="m-0 text-[clamp(28px,2.72vw,35px)] font-bold">{title}</h2>
           {roleTag && <span className="tag tag-outline">{roleTag}</span>}
         </div>
-        {desc && <p className="m-0 text-[clamp(15px,1.4vw,18px)] text-pretty text-n-500">{desc}</p>}
+        {desc && <p className="m-0 text-[clamp(14px,1.12vw,14px)] text-pretty text-n-500">{desc}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </div>
@@ -27,7 +27,7 @@ export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: [T, st
             role="tab"
             aria-selected={on}
             onClick={() => onChange(key)}
-            className="flex flex-none cursor-pointer items-center gap-1.5 border-0 bg-transparent px-4 py-3 font-[inherit] text-[clamp(15px,1.4vw,18px)] whitespace-nowrap hover:text-ink"
+            className="flex flex-none cursor-pointer items-center gap-1.5 border-0 bg-transparent px-4 py-3 font-[inherit] text-[clamp(14px,1.12vw,14px)] whitespace-nowrap hover:text-ink"
             style={{ borderBottom: `3px solid ${on ? 'var(--color-accent)' : 'transparent'}`, color: on ? 'var(--color-text)' : 'var(--color-neutral-500)', fontWeight: on ? 600 : 400 }}
           >
             {label}
@@ -40,9 +40,10 @@ export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: [T, st
 }
 
 /** 장비 사진이 있으면 사진, 없으면 분류 아이콘 */
-export function EquipmentThumb({ eq, imgWidth = '62%', iconSize = 46 }: { eq: { name: string; category: string; imageUrl?: string }; imgWidth?: string; iconSize?: number }) {
+export function EquipmentThumb({ eq, iconSize = 46 }: { eq: { name: string; category: string; imageUrl?: string }; iconSize?: number }) {
+  // 사진은 감싸는 칸을 꽉 채운다 (칸 쪽에 overflow-hidden 과 둥근 모서리)
   return eq.imageUrl ? (
-    <img src={eq.imageUrl} alt={eq.name} className="block h-auto" style={{ width: imgWidth }} />
+    <img src={eq.imageUrl} alt={eq.name} loading="lazy" className="block h-full w-full object-cover" />
   ) : (
     <CategoryIcon category={eq.category} size={iconSize} />
   )
