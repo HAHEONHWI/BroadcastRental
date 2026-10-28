@@ -12,6 +12,8 @@ import org.springframework.stereotype.Component;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
+import software.amazon.awssdk.core.checksums.RequestChecksumCalculation;
+import software.amazon.awssdk.core.checksums.ResponseChecksumValidation;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.http.urlconnection.UrlConnectionHttpClient;
 import software.amazon.awssdk.regions.Region;
@@ -79,11 +81,14 @@ public class S3FileStorage implements FileStorage {
 		}
 	}
 
-	private static S3Client buildClient(StorageProperties.S3 p) {
+	static S3Client buildClient(StorageProperties.S3 p) {
 		S3ClientBuilder builder = S3Client.builder().region(Region.of(p.region())).httpClientBuilder(UrlConnectionHttpClient.builder());
 		if (p.endpoint() != null && !p.endpoint().isBlank()) {
 			// MinIO 는 버킷 이름을 경로에 넣는 방식만 지원한다
 			builder.endpointOverride(URI.create(p.endpoint())).forcePathStyle(true);
+			// SDK 가 기본으로 붙이는 새 체크섬(CRC32)을 S3 호환 서버가 못 알아듣고 400 을 돌려줄 때가 있어, 꼭 필요할 때만 쓴다
+			builder.requestChecksumCalculation(RequestChecksumCalculation.WHEN_REQUIRED)
+				.responseChecksumValidation(ResponseChecksumValidation.WHEN_REQUIRED);
 		}
 		builder.credentialsProvider(p.accessKey() != null && !p.accessKey().isBlank()
 			? StaticCredentialsProvider.create(AwsBasicCredentials.create(p.accessKey(), p.secretKey()))
