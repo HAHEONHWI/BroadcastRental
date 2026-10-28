@@ -75,4 +75,21 @@ test('가입부터 반납까지', async ({ browser }) => {
   await user.goto('/my?tab=rent')
   // 대여 번호와 상태를 함께 가진 가장 안쪽 줄
   await expect(user.locator('div').filter({ hasText: rentalNo }).filter({ hasText: '반납완료' }).last()).toBeVisible()
+
+  // 7. 비밀번호를 잊은 유저: 관리자가 임시 비밀번호를 만들어 주고, 유저는 로그인해서 새 비밀번호로 바꾼다
+  await admin.goto('/admin/system?tab=users')
+  await admin.getByRole('row').filter({ hasText: loginId }).getByRole('button', { name: /비밀번호 초기화/ }).click()
+  await admin.getByRole('alertdialog').getByRole('button', { name: '확인' }).click()
+  const issued = admin.getByRole('dialog', { name: '임시 비밀번호' })
+  const temp = (await issued.locator('code').textContent())!.trim()
+  await issued.getByRole('button', { name: '확인' }).click()
+
+  const again = await login(browser, loginId, temp)
+  await again.getByRole('link', { name: /임시 비밀번호로 로그인했습니다/ }).click()
+  await again.getByLabel('임시 비밀번호').fill(temp)
+  await again.getByLabel('새 비밀번호 (8자 이상)').fill('changed1234')
+  await again.getByLabel('새 비밀번호 확인').fill('changed1234')
+  await again.getByRole('button', { name: '비밀번호 바꾸기' }).click()
+  await expect(again.getByText('비밀번호를 바꿨습니다')).toBeVisible()
+  await expect(again.getByRole('link', { name: /임시 비밀번호로 로그인했습니다/ })).toBeHidden()
 })

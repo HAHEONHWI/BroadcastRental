@@ -1,9 +1,12 @@
 import { CalendarCheck, Heart, SignOut } from '@phosphor-icons/react'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useState, type FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
-import { today } from '../api/client'
+import { ApiError, api, today } from '../api/client'
 import { useEquipmentList, useFavorites, useMyRentals, useRentalMutations } from '../api/queries'
 import type { RentalStatus } from '../api/types'
 import { useApp } from '../auth/AppContext'
+import { ErrorLine } from '../components/AuthDialogs'
 import { CategoryIcon } from '../components/CategoryIcon'
 import { Chips, Empty, EquipmentThumb, PageHeader, Tabs } from '../components/ui'
 import { EQUIPMENT_TAG, RENTAL_TAG, addDays, dday, isActive, period } from '../lib/format'
@@ -44,13 +47,81 @@ function Info() {
             <div key={k} className="field"><label>{k}</label><input className="input" value={v} readOnly /></div>
           ))}
         </div>
-        <span className="text-[13px] text-n-500">소속과 직위를 바꾸려면 관리자에게 요청하세요.</span>
+        <EmailForm current={user.email ?? ''} />
+        <span className="text-[13px] text-n-500">이름, 소속, 직위를 바꾸려면 관리자에게 요청하세요.</span>
         <button className="btn btn-secondary self-start" onClick={() => { void logout(); navigate('/') }}>
           <SignOut />
           로그아웃
         </button>
       </section>
+      <PasswordForm temporary={user.passwordTemporary} />
     </div>
+  )
+}
+
+/** 알림 메일을 받을 주소. 비우면 메일을 받지 않는다 */
+function EmailForm({ current }: { current: string }) {
+  const qc = useQueryClient()
+  const { showToast } = useApp()
+  const [email, setEmail] = useState(current)
+  const save = useMutation({
+    mutationFn: api.updateMe,
+    onSuccess: (me) => {
+      qc.setQueryData(['me'], me)
+      showToast(me.email ? '이메일을 저장했습니다' : '이메일을 지웠습니다 · 알림 메일을 받지 않습니다')
+    },
+  })
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    save.mutate(email.trim())
+  }
+  return (
+    <form className="flex flex-col gap-2" onSubmit={submit}>
+      <div className="field">
+        <label htmlFor="my-email">이메일 (알림 메일 받는 주소)</label>
+        <div className="flex gap-2">
+          <input id="my-email" className="input min-w-0 flex-1" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="비우면 메일 알림을 받지 않습니다" autoComplete="email" />
+          <button className="btn btn-secondary" disabled={save.isPending || email.trim() === current}>저장</button>
+        </div>
+      </div>
+      {save.error && <ErrorLine message={save.error instanceof ApiError ? save.error.message : '저장하지 못했습니다.'} />}
+    </form>
+  )
+}
+
+function PasswordForm({ temporary }: { temporary: boolean }) {
+  const qc = useQueryClient()
+  const { showToast } = useApp()
+  const empty = { current: '', next: '', confirm: '' }
+  const [form, setForm] = useState(empty)
+  const [error, setError] = useState('')
+  const change = useMutation({
+    mutationFn: api.changePassword,
+    onSuccess: () => {
+      setForm(empty)
+      void qc.invalidateQueries({ queryKey: ['me'] })
+      showToast('비밀번호를 바꿨습니다 · 다른 기기에서는 로그아웃됩니다')
+    },
+    onError: (err) => setError(err instanceof ApiError ? err.message : '비밀번호를 바꾸지 못했습니다.'),
+  })
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    if (form.next.length < 8) return setError('새 비밀번호는 8자 이상으로 입력하세요.')
+    if (form.next !== form.confirm) return setError('새 비밀번호가 서로 다릅니다.')
+    setError('')
+    change.mutate({ currentPassword: form.current, newPassword: form.next })
+  }
+  const set = (key: keyof typeof empty) => (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [key]: e.target.value })
+  return (
+    <form className="flex flex-col gap-3 rounded-2xl bg-surface p-5" onSubmit={submit} aria-label="비밀번호 변경">
+      <span className="text-base font-medium">비밀번호 변경</span>
+      {temporary && <span className="text-sm text-accent">관리자가 초기화한 임시 비밀번호를 쓰고 있습니다. 새 비밀번호로 바꿔 주세요.</span>}
+      <div className="field"><label htmlFor="pw-current">{temporary ? '임시 비밀번호' : '현재 비밀번호'}</label><input id="pw-current" className="input" type="password" value={form.current} onChange={set('current')} autoComplete="current-password" required /></div>
+      <div className="field"><label htmlFor="pw-next">새 비밀번호 (8자 이상)</label><input id="pw-next" className="input" type="password" value={form.next} onChange={set('next')} autoComplete="new-password" required /></div>
+      <div className="field"><label htmlFor="pw-confirm">새 비밀번호 확인</label><input id="pw-confirm" className="input" type="password" value={form.confirm} onChange={set('confirm')} autoComplete="new-password" required /></div>
+      {error && <ErrorLine message={error} />}
+      <button className="btn btn-primary self-start" disabled={change.isPending}>비밀번호 바꾸기</button>
+    </form>
   )
 }
 

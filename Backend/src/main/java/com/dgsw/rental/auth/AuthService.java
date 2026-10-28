@@ -2,6 +2,9 @@ package com.dgsw.rental.auth;
 
 import com.dgsw.rental.auth.dto.LoginRequest;
 import com.dgsw.rental.auth.dto.MeResponse;
+import com.dgsw.rental.auth.dto.MeUpdateRequest;
+import com.dgsw.rental.auth.dto.PasswordChangeRequest;
+import com.dgsw.rental.common.audit.AuditLogger;
 import com.dgsw.rental.auth.dto.SignupRequest;
 import com.dgsw.rental.common.error.ApiException;
 import com.dgsw.rental.common.error.ErrorCode;
@@ -14,6 +17,8 @@ import com.dgsw.rental.user.repository.UserRepository;
 import java.time.OffsetDateTime;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.session.FindByIndexNameSessionRepository;
+import org.springframework.session.Session;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,6 +31,8 @@ public class AuthService {
 	private final DepartmentRepository departmentRepository;
 	private final PasswordEncoder passwordEncoder;
 	private final NotificationService notificationService;
+	private final AuditLogger auditLogger;
+	private final FindByIndexNameSessionRepository<? extends Session> sessionRepository;
 
 	@Transactional
 	public void signup(SignupRequest req) {
@@ -67,9 +74,34 @@ public class AuthService {
 		return new LoginUser(user.getId(), user.getLoginId(), user.getRole());
 	}
 
+	/** 현재 비밀번호를 확인하고 바꾼다. 다른 기기에서 로그인한 세션은 끊고, 지금 세션은 그대로 둔다 */
+	@Transactional
+	public void changePassword(long userId, PasswordChangeRequest req, String currentSessionId) {
+		User user = find(userId);
+		if (!passwordEncoder.matches(req.currentPassword(), user.getPasswordHash())) {
+			throw new ApiException(ErrorCode.WRONG_PASSWORD);
+		}
+		user.changePassword(passwordEncoder.encode(req.newPassword()));
+		sessionRepository.findByPrincipalName(user.getLoginId()).keySet().stream()
+			.filter(id -> !id.equals(currentSessionId))
+			.forEach(sessionRepository::deleteById);
+		auditLogger.log(userId, "권한", "%s(%s) 비밀번호 변경".formatted(user.getName(), user.getLoginId()));
+	}
+
+	@Transactional
+	public MeResponse updateMe(long userId, MeUpdateRequest req) {
+		User user = find(userId);
+		user.changeEmail(blankToNull(req.email()));
+		return MeResponse.from(user);
+	}
+
 	public MeResponse me(Long userId) {
 		return userRepository.findById(userId).map(MeResponse::from)
 			.orElseThrow(() -> new ApiException(ErrorCode.UNAUTHORIZED));
+	}
+
+	private User find(long userId) {
+		return userRepository.findById(userId).orElseThrow(() -> new ApiException(ErrorCode.UNAUTHORIZED));
 	}
 
 	private static String blankToNull(String s) {

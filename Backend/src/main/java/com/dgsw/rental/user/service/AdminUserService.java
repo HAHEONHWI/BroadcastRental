@@ -9,10 +9,12 @@ import com.dgsw.rental.user.domain.User;
 import com.dgsw.rental.user.domain.UserStatus;
 import com.dgsw.rental.user.dto.AdminUserResponse;
 import com.dgsw.rental.user.repository.UserRepository;
+import java.security.SecureRandom;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.session.FindByIndexNameSessionRepository;
 import org.springframework.session.Session;
 import org.springframework.stereotype.Service;
@@ -26,6 +28,11 @@ public class AdminUserService {
 	private final UserRepository userRepository;
 	private final AuditLogger auditLogger;
 	private final FindByIndexNameSessionRepository<? extends Session> sessionRepository;
+	private final PasswordEncoder passwordEncoder;
+
+	/** 헷갈리기 쉬운 글자(0 O 1 l I)를 뺀 임시 비밀번호 글자 */
+	private static final String TEMP_CHARS = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+	private static final SecureRandom RANDOM = new SecureRandom();
 
 	/** 먼저 가입한 순서. 승인 대기 목록은 먼저 신청한 사람부터 처리한다. q 는 이름·아이디 검색 */
 	public PageResponse<AdminUserResponse> list(UserStatus status, String q, int page, int size) {
@@ -63,6 +70,23 @@ public class AdminUserService {
 		}
 		auditLogger.log(adminId, "권한", "%s(%s) 계정 %s".formatted(user.getName(), user.getLoginId(), active ? "활성화" : "비활성화"));
 		return AdminUserResponse.from(user);
+	}
+
+	/** 비밀번호를 잊은 사용자에게 줄 임시 비밀번호를 만든다. 로그인 중인 세션은 끊고, 로그인하면 비밀번호를 바꾸라고 안내한다 */
+	@Transactional
+	public String resetPassword(long adminId, long id) {
+		User user = find(id);
+		if (adminId == id) {
+			throw new ApiException(ErrorCode.INVALID_STATE, "내 비밀번호는 마이페이지에서 바꾸세요.");
+		}
+		StringBuilder temp = new StringBuilder();
+		for (int i = 0; i < 10; i++) {
+			temp.append(TEMP_CHARS.charAt(RANDOM.nextInt(TEMP_CHARS.length())));
+		}
+		user.resetPassword(passwordEncoder.encode(temp));
+		endSessions(user.getLoginId());
+		auditLogger.log(adminId, "권한", "%s(%s) 비밀번호 초기화".formatted(user.getName(), user.getLoginId()));
+		return temp.toString();
 	}
 
 	private void requireNotSelf(long adminId, long id) {

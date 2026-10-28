@@ -4,6 +4,26 @@
  */
 
 export interface paths {
+    "/api/me/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 비밀번호 변경
+         * @description 현재 비밀번호가 틀리면 400 WRONG_PASSWORD. 다른 기기의 로그인은 끊긴다
+         */
+        put: operations["changePassword"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/favorites/{equipmentId}": {
         parameters: {
             query?: never;
@@ -200,6 +220,26 @@ export interface paths {
          * @description 세션 쿠키를 발급한다. 실패 code: LOGIN_FAILED, USER_PENDING, USER_REJECTED, USER_INACTIVE
          */
         post: operations["login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/users/{id}/password-reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 비밀번호 초기화
+         * @description 임시 비밀번호(10자)를 만들어 돌려준다. 그 사용자의 로그인은 끊긴다. 내 계정이면 409
+         */
+        post: operations["resetPassword"];
         delete?: never;
         options?: never;
         head?: never;
@@ -415,6 +455,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 내 정보 */
+        get: operations["me"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * 내 정보 수정
+         * @description 이메일만 바꿀 수 있다. 비우면 알림 메일을 받지 않는다
+         */
+        patch: operations["updateMe"];
+        trace?: never;
+    };
     "/api/admin/users/{id}/role": {
         parameters: {
             query?: never;
@@ -627,23 +688,6 @@ export interface paths {
          * @description 최신순
          */
         get: operations["list"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/me": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 내 정보 */
-        get: operations["me"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1058,6 +1102,10 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        PasswordChangeRequest: {
+            currentPassword: string;
+            newPassword: string;
+        };
         NotificationSettingsRequest: {
             kinds: {
                 [key: string]: boolean;
@@ -1197,6 +1245,10 @@ export interface components {
             departmentId: number | null;
             departmentName: string | null;
             position: string | null;
+            passwordTemporary: boolean;
+        };
+        PasswordResetResponse: {
+            temporaryPassword: string;
         };
         RepairRequest: {
             /** Format: int64 */
@@ -1238,6 +1290,10 @@ export interface components {
         CategoryRequest: {
             name: string;
             icon?: string;
+        };
+        MeUpdateRequest: {
+            /** Format: email */
+            email?: string;
         };
         RoleRequest: {
             /** @enum {string} */
@@ -1545,6 +1601,28 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    changePassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordChangeRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     add: {
         parameters: {
             query?: never;
@@ -1869,6 +1947,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["MeResponse"];
+                };
+            };
+        };
+    };
+    resetPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PasswordResetResponse"];
                 };
             };
         };
@@ -2210,6 +2310,50 @@ export interface operations {
             };
         };
     };
+    me: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MeResponse"];
+                };
+            };
+        };
+    };
+    updateMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MeUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MeResponse"];
+                };
+            };
+        };
+    };
     role: {
         parameters: {
             query?: never;
@@ -2468,26 +2612,6 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PageResponseNoticeResponse"];
-                };
-            };
-        };
-    };
-    me: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["MeResponse"];
                 };
             };
         };
