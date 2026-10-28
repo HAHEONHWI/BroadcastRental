@@ -60,6 +60,11 @@ dependencies {
 
 tasks.named('test') {
 	useJUnitPlatform()
+	// CI 로그만 보고도 실패 원인을 알 수 있게 예외 메시지와 원인까지 찍는다
+	testLogging {
+		events 'failed'
+		exceptionFormat 'full'
+	}
 }
 
 // Dockerfile이 jar 하나만 복사하도록 plain jar는 만들지 않는다
