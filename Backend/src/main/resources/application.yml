@@ -101,6 +101,9 @@ server:
       cookie:
         secure: true
 
+# 운영에서는 API 명세(Swagger)를 밖에 공개하지 않는다. 프론트 타입은 개발 서버에서 만든다
 springdoc:
+  api-docs:
+    enabled: false
   swagger-ui:
     enabled: false

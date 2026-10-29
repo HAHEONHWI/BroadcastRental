@@ -6,7 +6,7 @@ import { useApp } from '../auth/AppContext'
 import logo from '../assets/dgsw-logo.png'
 import { ORG_NAME } from '../lib/constants'
 
-function ErrorLine({ message }: { message: string }) {
+export function ErrorLine({ message }: { message: string }) {
   return (
     <span className="flex items-center gap-1.5 text-sm text-danger">
       <WarningCircle size={16} />
@@ -77,6 +77,7 @@ function LoginDialog() {
         <button className="btn btn-primary p-3 text-base" disabled={busy}>
           로그인
         </button>
+        <span className="text-center text-[13px] text-n-500">비밀번호를 잊었다면 방송실(관리자)에 초기화를 요청하세요.</span>
         <span className="text-center text-sm text-n-500">
           계정이 없나요?{' '}
           <button type="button" className="border-0 bg-transparent p-0 font-[inherit] text-accent" onClick={() => openModal('signup')}>

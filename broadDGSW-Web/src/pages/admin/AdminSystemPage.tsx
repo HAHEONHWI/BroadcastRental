@@ -1,4 +1,4 @@
-import { Buildings, Check, MagnifyingGlass, Minus, PencilSimple, Plus, Trash, TreeStructure, UserCheck, X } from '@phosphor-icons/react'
+import { Buildings, Check, Copy, Key, MagnifyingGlass, Minus, PencilSimple, Plus, Trash, TreeStructure, UserCheck, X } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { adminApi } from '../../api/client'
@@ -75,6 +75,9 @@ function UsersTab() {
   const rows = data?.content ?? []
   const setRole = useAdminAction(adminApi.setRole, ({ role }) => `권한을 ${ROLE_LABEL[role]}(으)로 바꿨습니다 · 그 사용자는 다시 로그인해야 합니다`)
   const setActive = useAdminAction(adminApi.setActive, ({ active }) => (active ? '계정을 활성화했습니다' : '계정을 비활성화했습니다 · 로그인 중이면 로그아웃됩니다'))
+  const [resetting, setResetting] = useState<AdminUser | null>(null)
+  const [issued, setIssued] = useState<{ user: AdminUser; password: string } | null>(null)
+  const reset = useAdminAction(adminApi.resetPassword)
   return (
     <>
       <div className="relative">
@@ -82,7 +85,7 @@ function UsersTab() {
         <input className="input input-soft pl-10 text-base" value={q} onChange={(e) => setQ(e.target.value)} placeholder="이름, 아이디" aria-label="사용자 검색" />
       </div>
       <TableBox minWidth={760}>
-        <thead><tr><th>이름</th><th>아이디</th><th>부서 · 직위</th><th className="w-[140px]">권한</th><th>최근 접속</th><th>계정 활성</th></tr></thead>
+        <thead><tr><th>이름</th><th>아이디</th><th>부서 · 직위</th><th className="w-[140px]">권한</th><th>최근 접속</th><th>계정 활성</th><th>비밀번호</th></tr></thead>
         <tbody>
           {rows.map((m) => {
             const me = m.id === user?.id
@@ -99,14 +102,42 @@ function UsersTab() {
                 </td>
                 <td className="text-sm text-n-400">{m.lastLoginAt ? shortTime(m.lastLoginAt) : '-'}</td>
                 <td>{me ? <span className="text-sm text-n-500">-</span> : <Switch on={m.active} onChange={() => setActive.mutate({ id: m.id, active: !m.active })} label={`${m.name} 계정 활성`} />}</td>
+                <td>{me ? <span className="text-sm text-n-500">-</span> : <button className="btn btn-secondary whitespace-nowrap px-2.5 py-1 text-[13px]" onClick={() => setResetting(m)} aria-label={`${m.name} 비밀번호 초기화`}><Key />초기화</button>}</td>
               </tr>
             )
           })}
         </tbody>
       </TableBox>
       {data && rows.length === 0 && <Empty>{query ? '검색 결과가 없습니다.' : '승인된 사용자가 없습니다.'}</Empty>}
+      {resetting && (
+        <ConfirmDialog
+          message={`${resetting.name}(${resetting.loginId})님의 비밀번호를 임시 비밀번호로 바꿉니다. 지금 로그인 중이면 로그아웃됩니다.`}
+          onConfirm={() => { const u = resetting; reset.mutate(u.id, { onSuccess: (password) => setIssued({ user: u, password }) }) }}
+          onClose={() => setResetting(null)}
+        />
+      )}
+      {issued && <TemporaryPasswordDialog name={issued.user.name} password={issued.password} onClose={() => setIssued(null)} />}
       {data && data.totalElements > rows.length && <p className="m-0 text-[13px] text-n-500">{data.totalElements}명 중 {rows.length}명을 보여줍니다. 이름이나 아이디로 검색하세요.</p>}
     </>
+  )
+}
+
+/** 임시 비밀번호는 이 창에서 한 번만 보여 준다. 사용자에게 직접 전달한다 */
+function TemporaryPasswordDialog({ name, password, onClose }: { name: string; password: string; onClose: () => void }) {
+  const { showToast } = useApp()
+  const copy = () => navigator.clipboard.writeText(password).then(() => showToast('복사했습니다'), () => showToast('복사하지 못했습니다. 직접 적어 주세요'))
+  return (
+    <div className="dialog-backdrop">
+      <div className="dialog" role="dialog" aria-modal="true" aria-label="임시 비밀번호">
+        <span className="dialog-title">임시 비밀번호</span>
+        <div className="text-sm text-n-300">{name}님에게 아래 비밀번호를 전달하세요. 이 창을 닫으면 다시 볼 수 없습니다. 로그인하면 새 비밀번호로 바꾸라고 안내합니다.</div>
+        <div className="flex items-center gap-2 rounded-xl bg-n-900 px-4 py-3">
+          <code className="flex-1 font-mono text-lg tracking-wider select-all">{password}</code>
+          <button className="btn btn-secondary px-2.5 py-1 text-[13px]" onClick={copy}><Copy />복사</button>
+        </div>
+        <div className="mt-1.5 flex justify-end"><button className="btn btn-primary" onClick={onClose}>확인</button></div>
+      </div>
+    </div>
   )
 }
 

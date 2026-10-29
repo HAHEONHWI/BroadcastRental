@@ -43,11 +43,11 @@ cd Backend && ./gradlew test            # Docker가 켜져 있어야 함 (Testco
 cd broadDGSW-Web && npm run lint && npm run build
 ```
 
-화면 흐름 E2E(가입 → 승인 → 대여 신청 → 승인 → 출고 → 반납)는 DB와 백엔드를 띄운 상태에서 실행합니다. 로컬 DB에 테스트 계정과 대여 기록이 남습니다.
+화면 흐름 E2E(가입 → 승인 → 대여 신청 → 승인 → 출고 → 반납 → 비밀번호 초기화)는 DB와 백엔드를 띄운 상태에서 실행합니다. 로컬 DB에 테스트 계정과 대여 기록이 남습니다.
 
 ```bash
 cd broadDGSW-Web && npx playwright install chromium   # 처음 한 번
-npm run test:e2e
+npm run test:e2e                # 5173 포트를 다른 프로젝트가 쓰고 있으면 E2E_PORT=5174 npm run test:e2e
 ```
 
 ## 배포
@@ -76,8 +76,13 @@ Docker가 되는 리눅스 서버 하나면 됩니다 (학교 서버, 클라우�
 | 작업 | 명령 |
 | --- | --- |
 | 업데이트 | `git pull && docker compose --profile prod --profile https up -d --build` (DB 변경은 Flyway가 시작할 때 적용) |
+| 업데이트 (CI 이미지) | `docker compose --profile prod --profile https pull && docker compose --profile prod --profile https up -d` |
 | DB 백업 | `docker compose exec -T db pg_dump -U rental rental > backup-$(date +%F).sql` |
 | 복원 | `docker compose exec -T db psql -U rental rental < backup.sql` |
 | 로그 | `docker compose logs -f backend` |
+
+**CI 이미지로 배포하기:** master에 합쳐질 때마다 CI가 테스트를 통과한 이미지를 `ghcr.io/haheonhwi/broadcastrental-backend`, `-web`(태그 `latest`와 커밋 SHA)으로 올립니다. 서버 사양이 낮아 빌드가 오래 걸리면 `.env`에 `BACKEND_IMAGE`, `WEB_IMAGE`를 넣고 위 표의 "CI 이미지" 명령으로 받습니다. 저장소가 비공개라 서버에서 한 번 `docker login ghcr.io`(GitHub 사용자 이름 + `read:packages` 권한 토큰)가 필요합니다. 문제가 생기면 이미지 태그를 이전 커밋 SHA로 바꿔 되돌립니다.
+
+**비밀번호 분실:** 관리자가 시스템 관리 → 사용자 관리에서 "초기화"를 누르면 임시 비밀번호가 한 번 표시됩니다. 사용자에게 전달하면, 사용자가 로그인했을 때 새 비밀번호로 바꾸라는 안내가 뜹니다. 관리자 본인 비밀번호는 마이페이지에서 바꿉니다.
 
 사진 저장소를 서버 디스크 대신 S3 호환 저장소로 바꾸려면 `.env`에 `STORAGE_TYPE=s3`, `S3_ENDPOINT=http://s3:8333`과 키를 넣고 `--profile s3`를 더해 SeaweedFS를 함께 띄웁니다. AWS S3를 쓰면 `s3` 프로필 없이 접속 정보만 넣습니다. 사진 디스크 볼륨(`uploads`)이나 `s3-data`도 DB와 함께 백업합니다.

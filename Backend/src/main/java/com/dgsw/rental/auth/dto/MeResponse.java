@@ -15,12 +15,14 @@ public record MeResponse(
 	/** 초기 관리자처럼 부서가 없는 계정은 null */
 	@Schema(nullable = true) Long departmentId,
 	@Schema(nullable = true) String departmentName,
-	@Schema(nullable = true) String position
+	@Schema(nullable = true) String position,
+	/** 관리자가 초기화한 임시 비밀번호로 로그인했으면 true. 화면에서 비밀번호를 바꾸라고 안내한다 */
+	boolean passwordTemporary
 ) {
 
 	public static MeResponse from(User u) {
 		Department d = u.getDepartment();
 		return new MeResponse(u.getId(), u.getLoginId(), u.getName(), u.getEmail(), u.getRole(),
-			d == null ? null : d.getId(), d == null ? null : d.fullName(), u.getPosition());
+			d == null ? null : d.getId(), d == null ? null : d.fullName(), u.getPosition(), u.isPasswordTemporary());
 	}
 }

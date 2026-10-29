@@ -3,6 +3,8 @@ package com.dgsw.rental.auth;
 import com.dgsw.rental.auth.dto.LoginRequest;
 import com.dgsw.rental.common.audit.AuditLogger;
 import com.dgsw.rental.auth.dto.MeResponse;
+import com.dgsw.rental.auth.dto.MeUpdateRequest;
+import com.dgsw.rental.auth.dto.PasswordChangeRequest;
 import com.dgsw.rental.auth.dto.SignupRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -21,7 +23,9 @@ import org.springframework.security.web.authentication.logout.SecurityContextLog
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -72,5 +76,19 @@ public class AuthController {
 	@GetMapping("/me")
 	public MeResponse me(@Parameter(hidden = true) @AuthenticationPrincipal LoginUser user) {
 		return authService.me(user.id());
+	}
+
+	@Operation(summary = "내 정보 수정", description = "이메일만 바꿀 수 있다. 비우면 알림 메일을 받지 않는다")
+	@PatchMapping("/me")
+	public MeResponse updateMe(@Parameter(hidden = true) @AuthenticationPrincipal LoginUser user, @Valid @RequestBody MeUpdateRequest req) {
+		return authService.updateMe(user.id(), req);
+	}
+
+	@Operation(summary = "비밀번호 변경", description = "현재 비밀번호가 틀리면 400 WRONG_PASSWORD. 다른 기기의 로그인은 끊긴다")
+	@PutMapping("/me/password")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	public void changePassword(@Parameter(hidden = true) @AuthenticationPrincipal LoginUser user, @Valid @RequestBody PasswordChangeRequest req,
+		HttpServletRequest request) {
+		authService.changePassword(user.id(), req, request.getSession().getId());
 	}
 }

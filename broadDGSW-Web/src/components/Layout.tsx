@@ -6,6 +6,7 @@ import {
   ClipboardText,
   DotsNine,
   GearSix,
+  Key,
   House,
   MagnifyingGlass,
   NotePencil,
@@ -247,6 +248,19 @@ function Toast() {
   )
 }
 
+/** 관리자가 초기화한 임시 비밀번호로 로그인했으면 바꿀 때까지 화면 위에 띄워 둔다 */
+function TemporaryPasswordBanner() {
+  const { user } = useApp()
+  const { pathname } = useLocation()
+  if (!user?.passwordTemporary || pathname === '/my') return null
+  return (
+    <NavLink to="/my?tab=info" className="flex items-center gap-2 rounded-xl bg-accent-900 px-4 py-3 text-sm text-ink no-underline hover:bg-accent-800">
+      <Key size={18} color="var(--color-accent)" />
+      임시 비밀번호로 로그인했습니다. 마이페이지에서 새 비밀번호로 바꿔 주세요.
+    </NavLink>
+  )
+}
+
 export function Layout() {
   const isMobile = useIsMobile()
   const { pathname } = useLocation()
@@ -261,6 +275,7 @@ export function Layout() {
     <div className="flex min-h-screen flex-col">
       <Header onMenu={() => setDrawer(!drawer)} drawerOpen={drawer} />
       <main className="mx-auto flex w-full max-w-[1440px] flex-col gap-8 px-[clamp(16px,2.4vw,32px)] pt-[clamp(20px,2.72vw,38px)] pb-[clamp(40px,4vw,64px)]">
+        <TemporaryPasswordBanner />
         <Outlet />
       </main>
       <Footer />

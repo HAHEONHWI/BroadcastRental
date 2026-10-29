@@ -119,6 +119,9 @@ export const api = {
     }
   },
   signup: (req: SignupRequest) => unwrap(http.POST('/api/auth/signup', { body: req })),
+  /** 이메일만 바꿀 수 있다. 빈 문자열이면 지운다 */
+  updateMe: (email: string): Promise<User> => unwrap(http.PATCH('/api/me', { body: { email } })),
+  changePassword: (body: { currentPassword: string; newPassword: string }) => unwrap(http.PUT('/api/me/password', { body })),
   departments: () => unwrap(http.GET('/api/departments')),
   categories: (): Promise<Category[]> => unwrap(http.GET('/api/categories')),
   locations: async () => (await unwrap(http.GET('/api/locations'))).map((l) => l.name),
@@ -230,6 +233,8 @@ export const adminApi = {
   setRole: ({ id, role }: { id: number; role: Role }) => unwrap(http.PATCH('/api/admin/users/{id}/role', { params: { path: { id } }, body: { role } })),
   setActive: ({ id, active }: { id: number; active: boolean }) =>
     unwrap(http.PATCH('/api/admin/users/{id}/active', { params: { path: { id } }, body: { active } })),
+  /** 임시 비밀번호를 돌려준다. 그 사용자는 로그아웃된다 */
+  resetPassword: async (id: number) => (await unwrap(http.POST('/api/admin/users/{id}/password-reset', { params: { path: { id } } }))).temporaryPassword,
   departments: () => unwrap(http.GET('/api/admin/departments')),
   addDepartment: (body: { name: string; parentId?: number }) => unwrap(http.POST('/api/admin/departments', { body })),
   renameDepartment: ({ id, name }: { id: number; name: string }) => unwrap(http.PUT('/api/admin/departments/{id}', { params: { path: { id } }, body: { name } })),

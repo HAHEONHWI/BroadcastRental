@@ -18,6 +18,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -66,6 +67,15 @@ public class AdminUserController {
 	public AdminUserResponse active(@Parameter(hidden = true) @AuthenticationPrincipal LoginUser admin, @PathVariable Long id,
 		@Valid @RequestBody ActiveRequest req) {
 		return adminUserService.changeActive(admin.id(), id, req.active());
+	}
+
+	@Operation(summary = "비밀번호 초기화", description = "임시 비밀번호(10자)를 만들어 돌려준다. 그 사용자의 로그인은 끊긴다. 내 계정이면 409")
+	@PostMapping("/{id}/password-reset")
+	public PasswordResetResponse resetPassword(@Parameter(hidden = true) @AuthenticationPrincipal LoginUser admin, @PathVariable Long id) {
+		return new PasswordResetResponse(adminUserService.resetPassword(admin.id(), id));
+	}
+
+	public record PasswordResetResponse(String temporaryPassword) {
 	}
 
 	public record RoleRequest(@NotNull Role role) {

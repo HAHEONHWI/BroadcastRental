@@ -16,6 +16,7 @@ public enum ErrorCode {
 	LOGIN_FAILED(HttpStatus.UNAUTHORIZED, "아이디 또는 비밀번호가 올바르지 않습니다."),
 	USER_PENDING(HttpStatus.FORBIDDEN, "관리자 승인 대기 중인 계정입니다."),
 	USER_REJECTED(HttpStatus.FORBIDDEN, "가입이 거절된 계정입니다. 방송실에 문의하세요."),
+	WRONG_PASSWORD(HttpStatus.BAD_REQUEST, "현재 비밀번호가 올바르지 않습니다."),
 	USER_INACTIVE(HttpStatus.FORBIDDEN, "사용이 중지된 계정입니다. 방송실에 문의하세요."),
 	DUPLICATE(HttpStatus.CONFLICT, "이미 존재합니다."),
 	IN_USE(HttpStatus.CONFLICT, "사용 중이라 처리할 수 없습니다."),
