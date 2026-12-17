@@ -33,6 +33,8 @@ services:
       # 비어 있으면 관리자 계정을 만들지 않고 경고만 남긴다 (.env에 꼭 설정)
       ADMIN_LOGIN_ID: ${ADMIN_LOGIN_ID:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      LOGIN_ACCOUNT_LIMIT: ${LOGIN_ACCOUNT_LIMIT:-10}
+      LOGIN_SOURCE_LIMIT: ${LOGIN_SOURCE_LIMIT:-600}
       # 비어 있으면 알림은 로그로만 남긴다
       DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL:-}
       # 사진 저장소: local(아래 uploads 볼륨) 또는 s3

@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createBrowserRouter, RouterProvider } from 'react-router'
 import { AppProvider } from './auth/AppContext'
+import { ApprovalsPage } from './pages/ApprovalsPage'
 import { Layout } from './components/Layout'
 import { EquipmentDetailPage } from './pages/EquipmentDetailPage'
 import { EquipmentPage } from './pages/EquipmentPage'
@@ -19,6 +20,7 @@ const router = createBrowserRouter([
       { path: 'equipment/:id', element: <EquipmentDetailPage /> },
       { path: 'rent', element: <RentPage /> },
       { path: 'my', element: <MyPage /> },
+      { path: 'approvals', element: <ApprovalsPage /> },
       // 관리자 화면은 관리자만 쓰므로 들어갈 때 따로 받는다
       { path: 'admin/equipment', lazy: () => import('./pages/admin/AdminEquipmentPage').then((m) => ({ Component: m.AdminEquipmentPage })) },
       { path: 'admin/rentals', lazy: () => import('./pages/admin/AdminRentalsPage').then((m) => ({ Component: m.AdminRentalsPage })) },

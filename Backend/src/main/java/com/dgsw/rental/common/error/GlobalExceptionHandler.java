@@ -28,7 +28,9 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
 	@ExceptionHandler(ApiException.class)
 	public ResponseEntity<ProblemDetail> handleApi(ApiException e) {
-		return ResponseEntity.status(e.getCode().getStatus()).body(problem(e.getCode(), e.getMessage()));
+		ResponseEntity.BodyBuilder response = ResponseEntity.status(e.getCode().getStatus());
+		if (e.getCode() == ErrorCode.LOGIN_RATE_LIMITED) response.header(HttpHeaders.RETRY_AFTER, "60");
+		return response.body(problem(e.getCode(), e.getMessage()));
 	}
 
 	/** 이중 예약 제약(no_overlap) 위반은 409 RESERVATION_CONFLICT로 바꾼다 */

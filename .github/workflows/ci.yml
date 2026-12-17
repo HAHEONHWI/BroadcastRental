@@ -36,6 +36,7 @@ jobs:
           cache-dependency-path: broadDGSW-Web/package-lock.json
       - run: npm ci
       - run: npm run lint
+      - run: npm run test:unit
       - run: npm run build
 
   # master 에 합쳐지면 배포용 이미지를 만들어 GitHub Container Registry(ghcr.io)에 올린다.

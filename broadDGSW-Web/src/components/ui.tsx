@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { ApiError } from '../api/http'
 import { CategoryIcon } from './CategoryIcon'
 
 export function PageHeader({ title, desc, actions, roleTag }: { title: string; desc?: string; actions?: ReactNode; roleTag?: string }) {
@@ -51,6 +52,26 @@ export function EquipmentThumb({ eq, iconSize = 46 }: { eq: { name: string; cate
 
 export function Empty({ children }: { children: ReactNode }) {
   return <div className="py-8 text-center text-[15px] text-n-500">{children}</div>
+}
+
+export function QueryFeedback({ query }: { query: { isPending: boolean; error: Error | null; refetch: () => Promise<unknown> } }) {
+  if (query.error) return (
+    <div role="alert" className="flex flex-wrap items-center gap-3 py-4 text-sm text-danger">
+      <span>{query.error instanceof ApiError ? query.error.message : '정보를 불러오지 못했습니다.'}</span>
+      <button className="btn btn-secondary min-h-11" onClick={() => void query.refetch()}>다시 시도</button>
+    </div>
+  )
+  if (query.isPending) return <div role="status" className="py-8 text-sm text-n-500">불러오는 중...</div>
+  return null
+}
+
+export function LoadMore({ query }: { query: { hasNextPage: boolean; isFetching: boolean; isFetchingNextPage: boolean; fetchNextPage: () => Promise<unknown> } }) {
+  if (!query.hasNextPage) return null
+  return (
+    <button className="btn btn-secondary min-h-11 self-center" disabled={query.isFetching} onClick={() => void query.fetchNextPage()}>
+      {query.isFetchingNextPage ? '불러오는 중...' : '대여 내역 더 보기'}
+    </button>
+  )
 }
 
 export function Chips<T extends string>({ items, value, onChange }: { items: [T, string, number?][]; value: T; onChange: (v: T) => void }) {

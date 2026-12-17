@@ -76,6 +76,7 @@ class ReservationApiTests {
 	@Test
 	void urgentRequestIsApprovedImmediately() {
 		Browser user = login("2419", "test1234");
+		long department = jdbc.queryForObject("select department_id from users where login_id = '2419'", Long.class);
 		long eq = newEquipment(1);
 		Map<String, Object> body = normal(eq, 1, today, today.plusDays(1));
 		body.put("type", "URGENT");
@@ -83,13 +84,51 @@ class ReservationApiTests {
 		assertError(user.post("/api/reservations", body), HttpStatus.BAD_REQUEST, "INVALID_INPUT");
 
 		body.put("urgentReason", "촬영 장비 고장");
-		ResponseEntity<String> created = user.post("/api/reservations", body);
+		Browser admin = login("admin", "admin1234");
+		admin.put("/api/admin/departments/" + department + "/urgent-rental", Map.of("allowed", true));
+		ResponseEntity<String> created;
+		try {
+			created = user.post("/api/reservations", body);
+		} finally {
+			admin.put("/api/admin/departments/" + department + "/urgent-rental", Map.of("allowed", false));
+		}
 		assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
 		JsonNode r = json.readTree(created.getBody());
 		assertThat(r.get("status").asString()).isEqualTo("APPROVED");
 		assertThat(jdbc.queryForObject("select bool_and(active) from reservation_item where reservation_id = ?", Boolean.class, r.get("id").asLong())).isTrue();
 		// 승인된 신청은 취소할 수 없다
 		assertError(user.delete("/api/reservations/" + r.get("id").asLong()), HttpStatus.CONFLICT, "INVALID_STATE");
+	}
+
+	@Test
+	void urgentAccessRequiresTheDirectDepartmentAndCanBeRevoked() {
+		Browser admin = login("admin", "admin1234");
+		String name = "긴급설정" + System.nanoTime();
+		admin.post("/api/admin/departments", Map.of("name", name));
+		long parent = jdbc.queryForObject("select id from department where name = ?", Long.class, name);
+		admin.post("/api/admin/departments", Map.of("name", "하위", "parentId", parent));
+		long child = jdbc.queryForObject("select id from department where parent_id = ?", Long.class, parent);
+		String loginId = approvedUser();
+		jdbc.update("update users set department_id = ? where login_id = ?", child, loginId);
+		Browser user = login(loginId, "password123");
+		long eq = newEquipment(2);
+		Map<String, Object> request = normal(eq, 1, today, today);
+		request.put("type", "URGENT");
+		request.put("urgentReason", "긴급 촬영");
+
+		assertThat(user.get("/api/me").getBody()).contains("\"urgentRentalAllowed\":false");
+		assertError(user.post("/api/reservations", request), HttpStatus.FORBIDDEN, "FORBIDDEN");
+		assertError(user.put("/api/admin/departments/" + child + "/urgent-rental", Map.of("allowed", true)), HttpStatus.FORBIDDEN, "FORBIDDEN");
+		assertThat(admin.put("/api/admin/departments/" + parent + "/urgent-rental", Map.of("allowed", true)).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+		assertError(user.post("/api/reservations", request), HttpStatus.FORBIDDEN, "FORBIDDEN");
+
+		assertThat(admin.put("/api/admin/departments/" + child + "/urgent-rental", Map.of("allowed", true)).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+		assertThat(user.get("/api/me").getBody()).contains("\"urgentRentalAllowed\":true");
+		assertThat(user.post("/api/reservations", request).getStatusCode()).isEqualTo(HttpStatus.CREATED);
+		admin.put("/api/admin/departments/" + child + "/urgent-rental", Map.of("allowed", false));
+		assertError(user.post("/api/reservations", request), HttpStatus.FORBIDDEN, "FORBIDDEN");
+		assertThat(user.post("/api/reservations", normal(eq, 1, today.plusDays(5), today.plusDays(5))).getStatusCode()).isEqualTo(HttpStatus.CREATED);
+		assertError(admin.post("/api/reservations", request), HttpStatus.FORBIDDEN, "FORBIDDEN");
 	}
 
 	@Test

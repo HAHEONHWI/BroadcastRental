@@ -58,7 +58,7 @@ public class AuthService {
 	/** 비밀번호가 맞은 뒤에만 계정 상태를 알려준다 (아이디만으로 가입 여부를 알아낼 수 없게) */
 	@Transactional
 	public LoginUser login(LoginRequest req) {
-		User user = userRepository.findByLoginId(req.loginId().trim())
+		User user = userRepository.findLockedByLoginId(req.loginId().trim())
 			.filter(u -> passwordEncoder.matches(req.password(), u.getPasswordHash()))
 			.orElseThrow(() -> new ApiException(ErrorCode.LOGIN_FAILED));
 		switch (user.getStatus()) {
@@ -71,12 +71,12 @@ public class AuthService {
 			throw new ApiException(ErrorCode.USER_INACTIVE);
 		}
 		user.recordLogin(OffsetDateTime.now());
-		return new LoginUser(user.getId(), user.getLoginId(), user.getRole());
+		return new LoginUser(user.getId(), user.getLoginId(), user.getRole(), user.getAuthVersion());
 	}
 
 	/** 현재 비밀번호를 확인하고 바꾼다. 다른 기기에서 로그인한 세션은 끊고, 지금 세션은 그대로 둔다 */
 	@Transactional
-	public void changePassword(long userId, PasswordChangeRequest req, String currentSessionId) {
+	public LoginUser changePassword(long userId, PasswordChangeRequest req, String currentSessionId) {
 		User user = find(userId);
 		if (!passwordEncoder.matches(req.currentPassword(), user.getPasswordHash())) {
 			throw new ApiException(ErrorCode.WRONG_PASSWORD);
@@ -86,6 +86,7 @@ public class AuthService {
 			.filter(id -> !id.equals(currentSessionId))
 			.forEach(sessionRepository::deleteById);
 		auditLogger.log(userId, "권한", "%s(%s) 비밀번호 변경".formatted(user.getName(), user.getLoginId()));
+		return new LoginUser(user.getId(), user.getLoginId(), user.getRole(), user.getAuthVersion());
 	}
 
 	@Transactional
@@ -101,7 +102,7 @@ public class AuthService {
 	}
 
 	private User find(long userId) {
-		return userRepository.findById(userId).orElseThrow(() -> new ApiException(ErrorCode.UNAUTHORIZED));
+		return userRepository.findLockedById(userId).orElseThrow(() -> new ApiException(ErrorCode.UNAUTHORIZED));
 	}
 
 	private static String blankToNull(String s) {

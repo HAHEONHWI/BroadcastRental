@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router'
 import { today } from '../api/client'
 import { useEquipment, useSchedule } from '../api/queries'
 import { useApp } from '../auth/AppContext'
-import { EquipmentThumb } from '../components/ui'
+import { EquipmentThumb, QueryFeedback } from '../components/ui'
 import { EQUIPMENT_TAG, dot } from '../lib/format'
 import { DAY_BG, LEGEND, dayState, nextDays } from '../lib/schedule'
 import { useIsMobile } from '../lib/useMediaQuery'
@@ -15,15 +15,17 @@ export function EquipmentDetailPage() {
   const isMobile = useIsMobile()
   const { user, openModal, showToast } = useApp()
   const fav = useFavoriteToggle()
-  const { data: eq, isError } = useEquipment(id)
+  const query = useEquipment(id)
+  const { data: eq } = query
   const days = nextDays(today(), 14)
-  const { data: schedule } = useSchedule(days[0].date, days.length, id)
+  const scheduleQuery = useSchedule(days[0].date, days.length, id)
+  const { data: schedule } = scheduleQuery
 
-  if (isError || !Number.isInteger(id)) return <p className="text-n-500">장비를 찾을 수 없습니다.</p>
-  if (!eq) return null
+  if (!Number.isInteger(id)) return <p className="text-n-500">장비를 찾을 수 없습니다.</p>
+  if (!eq || query.isError) return <QueryFeedback query={query} />
 
   const booked = schedule?.booked.get(eq.id) ?? []
-  const rentable = eq.status === '대여가능' && eq.avail > 0
+  const rentable = eq.status === '대여가능' || eq.status === '대여중'
   const on = fav.isFav(eq.id)
   const info: [string, string][] = [
     ['자산번호', eq.assetNo],
@@ -68,8 +70,8 @@ export function EquipmentDetailPage() {
           <div className="flex items-center gap-2.5 rounded-[10px] px-3.5 py-3" style={{ boxShadow: `inset 0 0 0 1px ${rentable ? 'var(--color-accent-700)' : 'var(--color-neutral-700)'}` }}>
             {rentable ? <CheckCircle size={20} color="var(--color-accent)" /> : <WarningCircle size={20} color="var(--color-neutral-500)" />}
             <div className="flex flex-1 flex-col">
-              <span className="text-[15px]">{rentable ? `지금 ${eq.avail}대 대여 가능` : '지금은 대여할 수 없습니다'}</span>
-              <span className="text-[13px] text-n-400">{rentable ? '아래 일정에서 비어 있는 날짜를 확인하세요.' : `현재 상태: ${eq.status}`}</span>
+              <span className="text-[15px]">{eq.avail > 0 ? `지금 ${eq.avail}대 대여 가능` : rentable ? '현재 모두 대여 중입니다' : '지금은 대여할 수 없습니다'}</span>
+              <span className="text-[13px] text-n-400">{rentable ? '대여신청에서 기간을 선택하고 가능한 수량을 확인하세요.' : `현재 상태: ${eq.status}`}</span>
             </div>
           </div>
           <div className="flex flex-col">
@@ -106,7 +108,8 @@ export function EquipmentDetailPage() {
             ))}
           </div>
         </div>
-        <div className="grid grid-cols-7 gap-1">
+        <QueryFeedback query={scheduleQuery} />
+        {!scheduleQuery.isPending && !scheduleQuery.isError && <div className="grid grid-cols-7 gap-1">
           {days.map((d, i) => {
             const { state, booked: count } = dayState(eq, booked[i] ?? 0, d)
             const full = state === 'full'
@@ -118,7 +121,7 @@ export function EquipmentDetailPage() {
               </div>
             )
           })}
-        </div>
+        </div>}
       </section>
       {isMobile && (
         <div className="fixed inset-x-0 bottom-0 z-[46] flex gap-2 bg-white px-4 pt-2.5 pb-[calc(10px+env(safe-area-inset-bottom))] shadow-[0_-1px_0_var(--color-neutral-800)]">

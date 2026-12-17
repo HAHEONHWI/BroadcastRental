@@ -1,14 +1,17 @@
-import { Buildings, Check, Copy, Key, MagnifyingGlass, Minus, PencilSimple, Plus, Trash, TreeStructure, UserCheck, X } from '@phosphor-icons/react'
+import { ArrowDown, ArrowUp, Buildings, Check, Copy, Key, MagnifyingGlass, Minus, PencilSimple, Plus, Stamp, Trash, TreeStructure, UserCheck, X } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router'
 import { adminApi } from '../../api/client'
 import { useAdminAction, useAdminDepartments, useAdminUsers, useAuditLogs, useNotificationSettings, useSignupRequests } from '../../api/adminQueries'
 import { useNotices } from '../../api/queries'
-import type { AdminUser, Notice, NotificationSettings, Role } from '../../api/types'
+import type { AdminDepartment, AdminUser, Approver, Notice, NotificationSettings, Role } from '../../api/types'
 import { useApp } from '../../auth/AppContext'
 import { AdminOnly, ConfirmDialog, Panel, Switch, TableBox } from '../../components/admin'
-import { Empty, PageHeader, Tabs } from '../../components/ui'
+import { ApproverPicker } from '../../components/ApproverPicker'
+import { Empty, PageHeader, QueryFeedback, Tabs } from '../../components/ui'
 import { ORG_NAME } from '../../lib/constants'
+import { approverLabel } from '../../lib/approval'
 import { dot, localDate } from '../../lib/format'
 
 type Tab = 'signup' | 'users' | 'org' | 'perm' | 'notice' | 'notify' | 'audit'
@@ -142,15 +145,21 @@ function TemporaryPasswordDialog({ name, password, onClose }: { name: string; pa
 }
 
 function OrgTab() {
-  const { data: departments = [] } = useAdminDepartments()
+  const query = useAdminDepartments()
+  const { data: departments = [] } = query
+  const qc = useQueryClient()
   const [name, setName] = useState('')
   const [parentId, setParentId] = useState('')
   const [renaming, setRenaming] = useState<{ id: number; name: string } | null>(null)
+  const [lineOf, setLineOf] = useState<{ department: AdminDepartment; fullName: string } | null>(null)
   const add = useAdminAction(adminApi.addDepartment, '부서를 추가했습니다')
   const rename = useAdminAction(adminApi.renameDepartment, '부서 이름을 바꿨습니다')
   const del = useAdminAction(adminApi.deleteDepartment, '부서를 삭제했습니다')
-  const row = (id: number, label: string, count: number, depth: number) => (
-    <div key={id} className="flex items-center gap-2.5 py-[9px] shadow-[inset_0_-1px_0_var(--color-divider)]" style={{ paddingLeft: depth * 28 }}>
+  const urgent = useAdminAction(adminApi.setDepartmentUrgentRental, ({ allowed }) => allowed ? '긴급대여를 허용했습니다' : '긴급대여를 차단했습니다')
+  const row = (department: AdminDepartment, depth: number, fullName = department.name) => {
+    const { id, name: label, userCount: count } = department
+    return (
+    <div key={id} className="flex flex-wrap items-center gap-2.5 py-[9px] shadow-[inset_0_-1px_0_var(--color-divider)]" style={{ paddingLeft: depth * 28 }}>
       {depth === 0 ? <Buildings size={17} color="var(--color-accent)" /> : <TreeStructure size={17} color="var(--color-accent)" />}
       {renaming?.id === id ? (
         <form className="flex flex-1 gap-1.5" onSubmit={(e) => { e.preventDefault(); if (renaming.name.trim()) rename.mutate({ id, name: renaming.name.trim() }, { onSuccess: () => setRenaming(null) }) }}>
@@ -161,15 +170,28 @@ function OrgTab() {
       ) : (
         <span className="flex-1 text-[15px]" style={{ fontWeight: depth === 0 ? 600 : 400 }}>{label}</span>
       )}
+      <span className="flex min-h-11 items-center gap-2 text-[13px] text-n-400">
+        긴급대여
+        <Switch label={`${fullName} 긴급대여 허용`} on={department.urgentRentalAllowed} disabled={urgent.isPending}
+          onChange={() => urgent.mutate({ id, allowed: !department.urgentRentalAllowed }, { onSuccess: () => { void qc.invalidateQueries({ queryKey: ['me'] }) } })} />
+      </span>
+      <button className="btn btn-ghost min-h-11 gap-1 px-2 text-[13px] text-n-400" onClick={() => setLineOf({ department, fullName })} aria-label={`${fullName} 결재선 설정`}>
+        <Stamp size={16} />
+        결재선 {department.approvers.length ? department.approvers.map((a) => a.name).join(' → ') : '없음'}
+      </button>
       <span className="w-12 text-right text-[13px] text-n-500">{count}명</span>
       <button className="btn btn-ghost text-n-500" onClick={() => setRenaming({ id, name: label })} aria-label={`${label} 이름 바꾸기`}><PencilSimple /></button>
       <button className="btn btn-ghost text-n-500" onClick={() => del.mutate(id)} aria-label={`${label} 삭제`}><Trash /></button>
     </div>
-  )
+    )
+  }
   return (
     <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,340px),1fr))] items-start gap-4">
       <Panel title={ORG_NAME}>
-        {departments.map((d) => [row(d.id, d.name, d.userCount, 0), ...d.children.map((c) => row(c.id, c.name, c.userCount, 1))])}
+        <p className="m-0 text-sm text-n-400">긴급대여는 기본 불가입니다. 허용한 부서의 직접 소속 사용자만 신청할 수 있으며, 하위 부서는 각각 설정하세요.</p>
+        <p className="m-0 text-sm text-n-400">결재선은 그 부서에 직접 소속된 사용자의 일반대여 신청서에 순서대로 들어갑니다. 결재선이 끝나면 방송실이 최종 승인하고, 결재선이 없으면 바로 방송실 승인으로 갑니다.</p>
+        <QueryFeedback query={query} />
+        {departments.map((d) => [row(d, 0), ...d.children.map((c) => row(c, 1, `${d.name} ${c.name}`))])}
       </Panel>
       <Panel title="부서 추가">
         <p className="m-0 text-sm text-n-400">하위 부서가 있는 부서는 회원가입 때 하위 부서와 세부 직위를 함께 입력받습니다. 부서는 두 단계까지 만들 수 있습니다.</p>
@@ -182,6 +204,46 @@ function OrgTab() {
         <div className="field"><label htmlFor="org-name">부서 이름</label><input id="org-name" className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="예: 3학년부" /></div>
         <button className="btn btn-primary self-start" disabled={!name.trim()} onClick={() => add.mutate({ name: name.trim(), parentId: parentId ? Number(parentId) : undefined }, { onSuccess: () => setName('') })}><Plus />추가</button>
       </Panel>
+      {lineOf && <ApprovalLineDialog key={lineOf.department.id} department={lineOf.department} fullName={lineOf.fullName} onClose={() => setLineOf(null)} />}
+    </div>
+  )
+}
+
+/** 부서 기본 결재선 편집. 위에서부터 결재 순서다 */
+function ApprovalLineDialog({ department, fullName, onClose }: { department: AdminDepartment; fullName: string; onClose: () => void }) {
+  const [line, setLine] = useState<Approver[]>(department.approvers)
+  const save = useAdminAction(adminApi.setDepartmentApprovers, `${fullName} 결재선을 저장했습니다`)
+  const move = (i: number, d: -1 | 1) => setLine((l) => {
+    const next = [...l]
+    ;[next[i], next[i + d]] = [next[i + d], next[i]]
+    return next
+  })
+  return (
+    <div className="dialog-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="dialog max-w-[520px]" role="dialog" aria-modal="true" aria-label={`${fullName} 결재선`}>
+        <span className="dialog-title">{fullName} 결재선</span>
+        <p className="m-0 text-sm text-n-400">신청자 본인은 자동으로 빠집니다. 이미 올라간 신청서의 결재선은 바뀌지 않습니다.</p>
+        <ol className="m-0 flex list-none flex-col gap-1.5 p-0">
+          {line.map((a, i) => (
+            <li key={a.id} className="flex items-center gap-2 rounded-[10px] bg-surface px-3 py-1.5">
+              <span className="w-5 flex-none text-center text-sm text-n-500">{i + 1}</span>
+              <span className="flex min-w-0 flex-1 flex-col"><span className="text-[15px]">{a.name}</span><span className="text-[13px] text-n-500">{approverLabel(a) || '-'}</span></span>
+              <button className="btn btn-ghost text-n-500" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`${a.name} 위로`}><ArrowUp /></button>
+              <button className="btn btn-ghost text-n-500" disabled={i === line.length - 1} onClick={() => move(i, 1)} aria-label={`${a.name} 아래로`}><ArrowDown /></button>
+              <button className="btn btn-ghost text-n-500" onClick={() => setLine((l) => l.filter((x) => x.id !== a.id))} aria-label={`${a.name} 빼기`}><X /></button>
+            </li>
+          ))}
+          <li className="flex items-center gap-2 rounded-[10px] bg-surface px-3 py-2 text-[15px]">
+            <span className="w-5 flex-none text-center text-sm text-n-500">{line.length + 1}</span>
+            방송실 <span className="text-[13px] text-n-500">관리자 · 최종 승인</span>
+          </li>
+        </ol>
+        {line.length < 5 ? <ApproverPicker exclude={line.map((a) => a.id)} onPick={(a) => setLine((l) => [...l, a])} /> : <span className="text-[13px] text-n-500">결재자는 5명까지 지정할 수 있습니다.</span>}
+        <div className="mt-1.5 flex justify-end gap-2">
+          <button className="btn btn-secondary" onClick={onClose}>닫기</button>
+          <button className="btn btn-primary" disabled={save.isPending} onClick={() => save.mutate({ id: department.id, userIds: line.map((a) => a.id) }, { onSuccess: onClose })}>저장</button>
+        </div>
+      </div>
     </div>
   )
 }
@@ -261,6 +323,7 @@ const NOTIFY_KINDS: [string, string, string][] = [
   ['return-due', '반납 예정 알림', '반납 예정일 하루 전 09:00에 발송'],
   ['overdue', '연체 알림', '연체로 바뀔 때와 관리자가 반납 독촉할 때 발송'],
   ['approval-request', '승인 요청 알림', '새 일반대여 신청이 들어오면 발송'],
+  ['reservation-approved', '대여 승인 알림', '대여 승인이 확정되면 신청자에게 발송'],
   ['out-of-stock', '재고 소진 알림', '승인·긴급대여로 지금 빌릴 수 있는 수량이 0이 되면 발송'],
   ['repair-done', '수리 완료 알림', '수리를 완료 처리하면 발송'],
 ]

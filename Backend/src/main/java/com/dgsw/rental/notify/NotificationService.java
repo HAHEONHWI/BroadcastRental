@@ -10,6 +10,7 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.web.client.RestClient;
 
 /**
@@ -22,6 +23,9 @@ import org.springframework.web.client.RestClient;
 @Slf4j
 @Service
 public class NotificationService {
+
+	public record ReservationApproved(long userId, String message) {
+	}
 
 	private final NamedParameterJdbcTemplate jdbc;
 	private final RestClient restClient;
@@ -48,6 +52,12 @@ public class NotificationService {
 	public boolean sendTo(NotifyKind kind, long userId, String message) {
 		return deliver(kind, message, () -> jdbc.queryForList(
 			"SELECT email FROM users WHERE id = :id AND email IS NOT NULL", Map.of("id", userId), String.class));
+	}
+
+	/** 승인이 DB에 확정된 뒤에만 신청자에게 알린다. */
+	@TransactionalEventListener
+	public void reservationApproved(ReservationApproved event) {
+		sendTo(NotifyKind.RESERVATION_APPROVED, event.userId(), event.message());
 	}
 
 	public boolean discordConfigured() {

@@ -11,13 +11,18 @@ const PORT = process.env.E2E_PORT ?? '5173'
 export default defineConfig({
   testDir: './e2e',
   timeout: 60_000,
+  // 두 화면 테스트가 같은 DB의 재고와 승인 상태를 바꾸므로 순차 실행한다.
+  workers: 1,
   use: {
     baseURL: `http://localhost:${PORT}`,
     locale: 'ko-KR',
     timezoneId: 'Asia/Seoul',
     trace: 'retain-on-failure',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    { name: 'mobile-chromium', use: { ...devices['Pixel 7'] } },
+  ],
   webServer: {
     command: `npm run dev -- --port ${PORT} --strictPort`,
     url: `http://localhost:${PORT}`,

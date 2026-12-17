@@ -16,13 +16,16 @@ async function login(browser: Browser, id: string, pw: string): Promise<Page> {
   return page
 }
 
-test('가입부터 반납까지', async ({ browser }) => {
-  const loginId = `e2e${Date.now() % 1_000_000}`
+test('가입부터 반납까지', async ({ browser, isMobile }, testInfo) => {
+  const loginId = `e2e${Date.now()}-${testInfo.workerIndex}`
   const password = 'password123'
 
   // 1. 회원가입 (교사 부서)
   const guest = await (await browser.newContext()).newPage()
   await guest.goto('/')
+  await expect(guest.getByRole('heading', { name: '공지사항' })).toBeVisible()
+  await guest.screenshot({ path: testInfo.outputPath('home.png'), fullPage: true })
+  if (isMobile) await guest.getByRole('button', { name: '전체', exact: true }).click()
   await guest.getByRole('button', { name: '회원가입' }).first().click()
   const signup = guest.getByRole('dialog', { name: '회원가입' })
   await signup.getByLabel('이름 *').fill('이투이')
@@ -57,7 +60,8 @@ test('가입부터 반납까지', async ({ browser }) => {
   await user.getByRole('button', { name: '신청서 확인' }).click()
   await user.getByRole('button', { name: '대여 신청', exact: true }).click()
   await expect(user.getByText('대여신청이 접수되었습니다')).toBeVisible()
-  const rentalNo = (await user.getByText(/^R-\d{4}-\d{3,}$/).textContent())!.trim()
+  const rentalNo = (await user.getByText(/^R-\d{4}-\d{3,}$/).innerText()).trim()
+  await user.screenshot({ path: testInfo.outputPath('rental-complete.png'), fullPage: true })
 
   // 5. 관리자: 승인 → 출고 → 반납
   const rentalRow = () => admin.getByRole('row').filter({ hasText: rentalNo })
@@ -81,7 +85,7 @@ test('가입부터 반납까지', async ({ browser }) => {
   await admin.getByRole('row').filter({ hasText: loginId }).getByRole('button', { name: /비밀번호 초기화/ }).click()
   await admin.getByRole('alertdialog').getByRole('button', { name: '확인' }).click()
   const issued = admin.getByRole('dialog', { name: '임시 비밀번호' })
-  const temp = (await issued.locator('code').textContent())!.trim()
+  const temp = (await issued.locator('code').innerText()).trim()
   await issued.getByRole('button', { name: '확인' }).click()
 
   const again = await login(browser, loginId, temp)

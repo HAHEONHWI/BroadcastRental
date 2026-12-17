@@ -1,5 +1,6 @@
 package com.dgsw.rental.reservation.dto;
 
+import com.dgsw.rental.approval.ApprovalStepResponse;
 import com.dgsw.rental.reservation.domain.ReservationStatus;
 import com.dgsw.rental.reservation.domain.ReservationType;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -19,6 +20,8 @@ public record AdminReservationResponse(
 	@Schema(nullable = true) String urgentReason,
 	@Schema(nullable = true) String note,
 	List<ReservationItemResponse> items,
+	/** 결재선 (단계 순). 모두 승인되면 관리자가 최종 승인한다 */
+	List<ApprovalStepResponse> approvals,
 	Long userId,
 	String userName,
 	String userLoginId,

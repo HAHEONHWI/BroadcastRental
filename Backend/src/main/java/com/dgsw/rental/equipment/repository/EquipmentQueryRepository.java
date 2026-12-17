@@ -84,7 +84,7 @@ public class EquipmentQueryRepository {
 	}
 
 	public long countOverdueReservations() {
-		return jdbc.queryForObject("SELECT count(*) FROM reservation WHERE status = 'OVERDUE'", Map.of(), Long.class);
+		return jdbc.queryForObject("SELECT count(*) FROM reservation r WHERE " + UnitHolds.OVERDUE, Map.of(), Long.class);
 	}
 
 	public List<CategoryResponse> categories() {

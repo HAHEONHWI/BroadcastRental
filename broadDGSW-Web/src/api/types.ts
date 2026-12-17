@@ -33,9 +33,9 @@ export interface Equipment {
   locationId: number
   /** 보유 수량(분실 제외) */
   qty: number
-  /** 지금 빌릴 수 있는 수량 */
+  /** 조회 시점 또는 선택한 기간에 빌릴 수 있는 수량 */
   avail: number
-  /** 지금 대여·예약된 수량 */
+  /** 조회 시점 또는 선택한 기간에 대여·예약된 수량 */
   rented: number
   status: EquipmentStatus
   /** 취득일 (없으면 빈 문자열) */
@@ -68,7 +68,16 @@ export interface Rental {
   end: string
   status: RentalStatus
   urgent: boolean
+  /** 결재선 (단계 순). 홈 대여 현황에서는 빈 배열 */
+  approvals: ApprovalStep[]
 }
+
+/** 결재선의 한 단계 */
+export type ApprovalStep = Schemas['ApprovalStepResponse']
+/** 결재자로 고를 수 있는 사용자 */
+export type Approver = Schemas['ApproverResponse']
+/** 결재함 종류: 지금 결재할 문서, 앞 단계를 기다리는 문서, 내가 결재한 문서 */
+export type ApprovalBox = 'PENDING' | 'UPCOMING' | 'DONE'
 
 /** 관리자 대여 화면의 한 건 (GET /api/admin/reservations) */
 export interface AdminReservation {
@@ -85,6 +94,16 @@ export interface AdminReservation {
   urgent: boolean
   /** 긴급대여인데 아직 관리자가 처리하지 않음 */
   needsPostApproval: boolean
+  /** 결재 문서에 쓰는 신청 내용 */
+  departmentName?: string
+  position?: string
+  items: { name: string; qty: number }[]
+  purpose: string
+  urgentReason?: string
+  note?: string
+  /** 신청일 (YYYY-MM-DD) */
+  createdAt: string
+  approvals: ApprovalStep[]
 }
 
 export type ReservationAction = 'approve' | 'reject' | 'checkout' | 'return' | 'cancel'
@@ -118,6 +137,8 @@ export interface RentRequest {
   purpose: string
   urgentReason?: string
   note?: string
+  /** 부서 기본 결재선 뒤에 덧붙일 결재자 (일반대여) */
+  approverIds?: number[]
 }
 
 export type SignupRequest = Schemas['SignupRequest']

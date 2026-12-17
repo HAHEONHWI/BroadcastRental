@@ -17,12 +17,15 @@ public record MeResponse(
 	@Schema(nullable = true) String departmentName,
 	@Schema(nullable = true) String position,
 	/** 관리자가 초기화한 임시 비밀번호로 로그인했으면 true. 화면에서 비밀번호를 바꾸라고 안내한다 */
-	boolean passwordTemporary
+	boolean passwordTemporary,
+	/** 소속 부서에 긴급대여가 명시적으로 허용된 경우만 true */
+	boolean urgentRentalAllowed
 ) {
 
 	public static MeResponse from(User u) {
 		Department d = u.getDepartment();
 		return new MeResponse(u.getId(), u.getLoginId(), u.getName(), u.getEmail(), u.getRole(),
-			d == null ? null : d.getId(), d == null ? null : d.fullName(), u.getPosition(), u.isPasswordTemporary());
+			d == null ? null : d.getId(), d == null ? null : d.fullName(), u.getPosition(), u.isPasswordTemporary(),
+			d != null && d.isUrgentRentalAllowed());
 	}
 }

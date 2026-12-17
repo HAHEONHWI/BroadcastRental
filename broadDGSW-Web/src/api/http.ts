@@ -36,6 +36,10 @@ export const setUnauthorizedHandler = (fn: () => void) => {
 
 // 로그인·로그아웃할 때마다 바뀌는 번호. 이전 로그인 상태에서 보낸 요청의 401은 세션 만료로 보지 않는다
 let authEpoch = 0
+export const getAuthEpoch = () => authEpoch
+export const ensureAuthEpoch = (epoch: number | undefined) => {
+  if (epoch !== authEpoch) throw new ApiError('AUTH_CHANGED', '로그인 상태가 변경되어 이전 요청을 취소했습니다.')
+}
 const sentEpoch = new WeakMap<Request, number>()
 export const bumpAuthEpoch = () => {
   authEpoch++
@@ -51,13 +55,14 @@ const middleware: Middleware = {
     if (SAFE.includes(request.method)) return request
     // 첫 화면에서 아직 쿠키를 못 받았으면 GET 하나로 받아 온다
     if (!readCookie('XSRF-TOKEN')) await fetch('/api/departments')
+    ensureAuthEpoch(sentEpoch.get(request))
     const token = readCookie('XSRF-TOKEN')
     if (token) request.headers.set('X-XSRF-TOKEN', token)
     return request
   },
   onResponse({ request, response }) {
-    const current = sentEpoch.get(request) === authEpoch
-    if (response.status === 401 && current && !AUTH_PROBES.includes(new URL(request.url).pathname)) onUnauthorized()
+    ensureAuthEpoch(sentEpoch.get(request))
+    if (response.status === 401 && !AUTH_PROBES.includes(new URL(request.url).pathname)) onUnauthorized()
     return response
   },
 }
@@ -67,12 +72,17 @@ http.use(middleware)
 
 /** openapi-fetch 결과에서 data를 꺼내고, 실패면 ApiError를 던진다 */
 export async function unwrap<T>(call: Promise<{ data?: T; error?: unknown; response: Response }>): Promise<T> {
+  const epoch = authEpoch
   let result: Awaited<typeof call>
   try {
     result = await call
-  } catch {
+  } catch (error) {
+    ensureAuthEpoch(epoch)
+    if (error instanceof ApiError) throw error
     throw new ApiError('NETWORK', '서버에 연결할 수 없습니다. 잠시 후 다시 시도하세요.')
   }
+  // openapi-fetch parses the body after response middleware, so check again after that await.
+  ensureAuthEpoch(epoch)
   const { data, error, response } = result
   if (!response.ok) {
     const p = (error ?? {}) as Problem

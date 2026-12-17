@@ -30,6 +30,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [modal, setModal] = useState<Modal>(null)
   const [toast, setToast] = useState<string | null>(null)
   const toastTimer = useRef<number | undefined>(undefined)
+  const authQueue = useRef<Promise<void>>(Promise.resolve())
+
+  const forgetIdentity = useCallback(() => {
+    bumpAuthEpoch()
+    void qc.cancelQueries({ queryKey: ME_KEY })
+    for (const key of USER_ONLY_KEYS) qc.removeQueries({ queryKey: key })
+    qc.setQueryData(ME_KEY, null)
+  }, [qc])
+
+  const queueAuth = useCallback((action: () => Promise<void>) => {
+    const next = authQueue.current.then(action, action)
+    authQueue.current = next
+    return next
+  }, [])
 
   const showToast = useCallback((msg: string) => {
     setToast(msg)
@@ -38,35 +52,31 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const login = useCallback(
-    async (loginId: string, password: string) => {
+    (loginId: string, password: string) => queueAuth(async () => {
+      forgetIdentity()
       const me = await api.login(loginId, password)
-      bumpAuthEpoch()
       qc.setQueryData(ME_KEY, me)
-    },
-    [qc],
+    }),
+    [qc, queueAuth, forgetIdentity],
   )
 
-  const logout = useCallback(async () => {
+  const logout = useCallback(() => queueAuth(async () => {
+    forgetIdentity()
     try {
       await api.logout()
     } finally {
-      bumpAuthEpoch()
-      qc.setQueryData(ME_KEY, null)
-      // 로그인해야 볼 수 있는 데이터는 지우고(다시 부르면 401), 공용 데이터는 새로 불러온다
-      for (const key of USER_ONLY_KEYS) qc.removeQueries({ queryKey: key })
-      void qc.resetQueries({ predicate: (q) => q.queryKey[0] !== 'me' })
+      void qc.resetQueries({ predicate: (q) => q.queryKey[0] !== 'me' && !USER_ONLY_KEYS.some((key) => key.every((part, i) => q.queryKey[i] === part)) })
     }
-  }, [qc])
+  }), [qc, queueAuth, forgetIdentity])
 
   useEffect(() => {
     setUnauthorizedHandler(() => {
       if (qc.getQueryData(ME_KEY) == null) return
-      bumpAuthEpoch()
-      qc.setQueryData(ME_KEY, null)
+      forgetIdentity()
       setModal('login')
       showToast('로그인이 만료되었습니다. 다시 로그인하세요.')
     })
-  }, [qc, showToast])
+  }, [qc, showToast, forgetIdentity])
 
   const value = useMemo(
     () => ({ user, ready: !me.isPending, login, logout, modal, openModal: setModal, toast, showToast }),
