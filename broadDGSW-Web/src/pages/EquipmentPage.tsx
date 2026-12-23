@@ -6,7 +6,7 @@ import { useCategories, useEquipmentList, useFavorites, useLocations, useSchedul
 import type { Equipment, EquipmentStatus } from '../api/types'
 import { useApp } from '../auth/AppContext'
 import { CategoryIcon } from '../components/CategoryIcon'
-import { Empty, EquipmentThumb, PageHeader, Tabs } from '../components/ui'
+import { Empty, EquipmentThumb, PageHeader, QueryFeedback, Tabs } from '../components/ui'
 import { EQUIPMENT_TAG } from '../lib/format'
 import { DAY_BG, LEGEND, dayState, nextDays } from '../lib/schedule'
 import { useIsMobile } from '../lib/useMediaQuery'
@@ -16,8 +16,8 @@ const STATUSES: EquipmentStatus[] = ['대여가능', '대여중', '수리중', '
 /** 하트 버튼: 로그인하지 않았으면 로그인 창을 연다 */
 export function useFavoriteToggle() {
   const { user, openModal } = useApp()
-  const { data: favs = [] } = useFavorites(!!user)
-  const toggle = useToggleFavorite()
+  const { data: favs = [] } = useFavorites(user?.id)
+  const toggle = useToggleFavorite(user?.id)
   const isFav = (id: number) => !!user && favs.includes(id)
   return {
     isFav,
@@ -209,7 +209,9 @@ function MobileList({ list }: { list: Equipment[] }) {
 function Schedule({ list }: { list: Equipment[] }) {
   const navigate = useNavigate()
   const days = nextDays(today(), 21)
-  const { data: schedule } = useSchedule(days[0].date, days.length)
+  const query = useSchedule(days[0].date, days.length)
+  const { data: schedule } = query
+  if (query.isPending || query.isError) return <QueryFeedback query={query} />
   return (
     <>
       <div className="flex flex-wrap gap-3.5 text-[13px] text-n-400">
@@ -255,13 +257,15 @@ function Schedule({ list }: { list: Equipment[] }) {
 
 export function EquipmentPage() {
   const isMobile = useIsMobile()
-  const { data: list = [] } = useEquipmentList()
+  const query = useEquipmentList()
+  const { data: list = [] } = query
   const [tab, setTab] = useState<'all' | 'schedule'>('all')
   if (isMobile) {
     return (
       <>
         <h2 className="m-0 text-[28px] font-bold">장비조회</h2>
-        <MobileList list={list} />
+        <QueryFeedback query={query} />
+        {!query.isPending && !query.isError && <MobileList list={list} />}
       </>
     )
   }
@@ -269,7 +273,8 @@ export function EquipmentPage() {
     <>
       <PageHeader title="장비조회" desc="보유 장비를 검색하고 상세 정보와 대여 가능 일정을 확인합니다." />
       <Tabs tabs={[['all', '전체 장비'], ['schedule', '대여 가능 일정']]} value={tab} onChange={setTab} />
-      {tab === 'all' ? <DesktopList list={list} /> : <Schedule list={list} />}
+      <QueryFeedback query={query} />
+      {!query.isPending && !query.isError && (tab === 'all' ? <DesktopList list={list} /> : <Schedule list={list} />)}
     </>
   )
 }

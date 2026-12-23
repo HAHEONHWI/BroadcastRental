@@ -4,11 +4,13 @@ import { useState, type FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { ApiError, api, today } from '../api/client'
 import { useEquipmentList, useFavorites, useMyRentals, useRentalMutations } from '../api/queries'
-import type { RentalStatus } from '../api/types'
+import type { RentalStatus, User } from '../api/types'
+import { ensureAuthEpoch, getAuthEpoch } from '../api/http'
 import { useApp } from '../auth/AppContext'
 import { ErrorLine } from '../components/AuthDialogs'
 import { CategoryIcon } from '../components/CategoryIcon'
-import { Chips, Empty, EquipmentThumb, PageHeader, Tabs } from '../components/ui'
+import { Chips, Empty, EquipmentThumb, LoadMore, PageHeader, QueryFeedback, Tabs } from '../components/ui'
+import { approvalProgress } from '../lib/approval'
 import { EQUIPMENT_TAG, RENTAL_TAG, addDays, dday, isActive, period } from '../lib/format'
 import { useFavoriteToggle } from './EquipmentPage'
 
@@ -17,7 +19,7 @@ const FILTERS: ('전체' | RentalStatus)[] = ['전체', '결재중', '승인', '
 
 function Info() {
   const { user, logout } = useApp()
-  const { data: rentals = [] } = useMyRentals(true)
+  const { data: rentals = [] } = useMyRentals(user?.id)
   const navigate = useNavigate()
   if (!user) return null
   const fields: [string, string][] = [
@@ -66,7 +68,10 @@ function EmailForm({ current }: { current: string }) {
   const [email, setEmail] = useState(current)
   const save = useMutation({
     mutationFn: api.updateMe,
-    onSuccess: (me) => {
+    onMutate: getAuthEpoch,
+    onSuccess: (me, _variables, epoch) => {
+      ensureAuthEpoch(epoch)
+      if (qc.getQueryData<User | null>(['me'])?.id !== me.id) return
       qc.setQueryData(['me'], me)
       showToast(me.email ? '이메일을 저장했습니다' : '이메일을 지웠습니다 · 알림 메일을 받지 않습니다')
     },
@@ -97,7 +102,9 @@ function PasswordForm({ temporary }: { temporary: boolean }) {
   const [error, setError] = useState('')
   const change = useMutation({
     mutationFn: api.changePassword,
-    onSuccess: () => {
+    onMutate: getAuthEpoch,
+    onSuccess: (_data, _variables, epoch) => {
+      ensureAuthEpoch(epoch)
       setForm(empty)
       void qc.invalidateQueries({ queryKey: ['me'] })
       showToast('비밀번호를 바꿨습니다 · 다른 기기에서는 로그아웃됩니다')
@@ -126,11 +133,13 @@ function PasswordForm({ temporary }: { temporary: boolean }) {
 }
 
 function Rentals() {
+  const { user, showToast } = useApp()
+  const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
-  const filter = (params.get('status') ?? '전체') as (typeof FILTERS)[number]
-  const { data: rentals = [] } = useMyRentals(true)
+  const filter = FILTERS.find((value) => value === params.get('status')) ?? '전체'
+  const query = useMyRentals(user?.id, filter === '전체' ? undefined : filter)
+  const { data: rentals = [] } = query
   const { cancel, requestReturn } = useRentalMutations()
-  const { showToast } = useApp()
   const T = today()
   const due = rentals.filter((r) => (r.status === '대여중' || r.status === '연체') && r.end <= addDays(T, 3))
   const rows = rentals.filter((r) => filter === '전체' || r.status === filter)
@@ -156,7 +165,9 @@ function Rentals() {
           })}
         </div>
       )}
-      <Chips items={FILTERS.map((f) => [f, f, f === '전체' ? rentals.length : rentals.filter((r) => r.status === f).length])} value={filter} onChange={setFilter} />
+      <Chips items={FILTERS.map((f) => [f, f])} value={filter} onChange={setFilter} />
+      <QueryFeedback query={query} />
+      {query.total !== undefined && <span className="text-sm text-n-500">전체 {query.total}건 중 {rentals.length}건 표시</span>}
       <div className="flex flex-col gap-2">
         {rows.map((r) => {
           const d = isActive(r.status) ? dday(r.end, T) : null
@@ -166,6 +177,8 @@ function Rentals() {
               : r.status === '대여중' || r.status === '연체'
                 ? { label: '반납 신청', run: () => requestReturn.mutate(r.id, { onSuccess: () => showToast('반납 신청을 보냈습니다 · 방송실에 장비를 반납하세요') }) }
                 : null
+          const rejected = r.approvals.find((s) => s.status === 'REJECTED')
+          const progress = rejected ? `${rejected.approverName} 반려${rejected.comment ? ` · ${rejected.comment}` : ''}` : approvalProgress(r)
           return (
             <div key={r.id} className="flex flex-wrap items-center gap-3 rounded-2xl bg-surface px-3.5 py-3">
               <span className="grid h-10 w-10 flex-none place-items-center rounded-[10px] bg-n-900 text-n-400">
@@ -177,22 +190,26 @@ function Rentals() {
                   {r.urgent && <span className="tag tag-danger">긴급</span>}
                 </span>
                 <span className="text-[13px] text-n-500">{r.no} · {period(r.start, r.end)}</span>
+                {progress && <span className="text-[13px]" style={{ color: rejected ? 'var(--color-danger)' : 'var(--color-accent)' }}>{progress}</span>}
               </div>
               {d && <span className="min-w-[52px] text-sm" style={{ color: d.color }}>{d.label}</span>}
               <span className={RENTAL_TAG[r.status]}>{r.status}</span>
+              {r.approvals.length > 0 && <button className="btn btn-ghost text-sm" onClick={() => navigate(`/approvals?doc=${r.id}`)}>결재 문서</button>}
               {act && <button className="btn btn-secondary text-sm" onClick={act.run}>{act.label}</button>}
             </div>
           )
         })}
-        {rows.length === 0 && <Empty>해당 상태의 대여 내역이 없습니다.</Empty>}
+        {!query.isPending && !query.isError && rows.length === 0 && <Empty>해당 상태의 대여 내역이 없습니다.</Empty>}
       </div>
+      <LoadMore query={query} />
     </>
   )
 }
 
 function Favorites() {
+  const { user } = useApp()
   const navigate = useNavigate()
-  const { data: favs = [] } = useFavorites(true)
+  const { data: favs = [] } = useFavorites(user?.id)
   const { data: equipment = [] } = useEquipmentList()
   const fav = useFavoriteToggle()
   const list = equipment.filter((e) => favs.includes(e.id))
@@ -211,7 +228,7 @@ function Favorites() {
             </div>
             <span className="text-[clamp(17px,1.28vw,17px)] font-bold tracking-[-0.02em]">{e.name}</span>
             <span className="text-[13px] text-n-500">가능 {e.avail} / {e.qty} · {e.location}</span>
-            <button className="btn btn-primary mt-1" disabled={e.status !== '대여가능' || e.avail === 0} onClick={() => navigate(`/rent?add=${e.id}`)}>대여신청</button>
+            <button className="btn btn-primary mt-1" disabled={e.status !== '대여가능' && e.status !== '대여중'} onClick={() => navigate(`/rent?add=${e.id}`)}>대여신청</button>
           </div>
         </div>
       ))}

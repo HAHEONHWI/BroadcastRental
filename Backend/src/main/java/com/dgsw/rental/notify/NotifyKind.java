@@ -5,6 +5,7 @@ public enum NotifyKind {
 	RETURN_DUE("return-due"),
 	OVERDUE("overdue"),
 	APPROVAL_REQUEST("approval-request"),
+	RESERVATION_APPROVED("reservation-approved"),
 	OUT_OF_STOCK("out-of-stock"),
 	REPAIR_DONE("repair-done");
 

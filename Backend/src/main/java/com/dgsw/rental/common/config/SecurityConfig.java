@@ -1,6 +1,8 @@
 package com.dgsw.rental.common.config;
 
 import com.dgsw.rental.common.error.ErrorCode;
+import com.dgsw.rental.auth.LoginUser;
+import com.dgsw.rental.user.repository.UserRepository;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -16,7 +18,11 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
+import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
 import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.security.web.savedrequest.NullRequestCache;
@@ -32,11 +38,12 @@ public class SecurityConfig {
 	};
 
 	@Bean
-	public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+	public SecurityFilterChain filterChain(HttpSecurity http, UserRepository users) throws Exception {
 		http
 			// 세션 쿠키 인증이므로 CSRF 토큰을 XSRF-TOKEN 쿠키로 내려주고, 프론트는 X-XSRF-TOKEN 헤더로 돌려보낸다
 			.csrf(csrf -> csrf.spa())
 			.addFilterAfter(new CsrfCookieFilter(), BasicAuthenticationFilter.class)
+			.addFilterBefore(new CurrentSessionFilter(users), AuthorizationFilter.class)
 			.authorizeHttpRequests(auth -> auth
 				.requestMatchers("/api/docs/**", "/api/swagger-ui/**", "/swagger-ui/**", "/actuator/health").permitAll()
 				.requestMatchers(HttpMethod.POST, "/api/auth/signup", "/api/auth/login", "/api/auth/logout").permitAll()
@@ -74,6 +81,24 @@ public class SecurityConfig {
 			CsrfToken token = (CsrfToken) request.getAttribute(CsrfToken.class.getName());
 			if (token != null) {
 				token.getToken();
+			}
+			chain.doFilter(request, response);
+		}
+	}
+
+	static final class CurrentSessionFilter extends OncePerRequestFilter {
+		private final UserRepository users;
+
+		CurrentSessionFilter(UserRepository users) {
+			this.users = users;
+		}
+
+		@Override
+		protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain) throws ServletException, IOException {
+			Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+			if (auth != null && auth.getPrincipal() instanceof LoginUser user
+				&& users.findById(user.id()).filter(user::matches).isEmpty()) {
+				new SecurityContextLogoutHandler().logout(request, response, auth);
 			}
 			chain.doFilter(request, response);
 		}

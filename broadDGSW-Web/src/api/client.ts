@@ -1,6 +1,8 @@
 import { dot, localDate } from '../lib/format'
 import type {
   AdminReservation,
+  ApprovalBox,
+  Approver,
   Category,
   Equipment,
   EquipmentDraft,
@@ -17,7 +19,7 @@ import type {
   User,
 } from './types'
 
-import { ApiError, http, unwrap } from './http'
+import { ApiError, ensureAuthEpoch, getAuthEpoch, http, unwrap } from './http'
 import type { components } from './schema'
 
 export { ApiError }
@@ -79,6 +81,7 @@ const toRental = (r: Schemas['ReservationResponse'] | Schemas['PublicRentalRespo
     end: r.end,
     status: RENTAL_STATUS[r.status],
     urgent: 'type' in r && r.type === 'URGENT',
+    approvals: 'approvals' in r ? r.approvals : [],
   }
 }
 
@@ -97,6 +100,14 @@ const toAdminReservation = (r: Schemas['AdminReservationResponse']): AdminReserv
     status: base.status,
     urgent: r.type === 'URGENT',
     needsPostApproval: r.needsPostApproval,
+    departmentName: r.departmentName ?? undefined,
+    position: r.position ?? undefined,
+    items: r.items.map((i) => ({ name: i.equipmentName, qty: i.qty })),
+    purpose: r.purpose,
+    urgentReason: r.urgentReason ?? undefined,
+    note: r.note ?? undefined,
+    createdAt: localDate(r.createdAt),
+    approvals: r.approvals,
   }
 }
 
@@ -129,7 +140,8 @@ export const api = {
   notices: async () => (await unwrap(http.GET('/api/notices', { params: { query: { size: 50 } } }))).content.map(toNotice),
   homeSummary: (): Promise<HomeSummary> => unwrap(http.GET('/api/home/summary')),
 
-  equipmentList: async () => (await unwrap(http.GET('/api/equipments'))).map(toEquipment),
+  equipmentList: async (period?: { from: string; to: string }) =>
+    (await unwrap(http.GET('/api/equipments', { params: { query: period } }))).map(toEquipment),
   equipment: async (id: number) => toEquipment(await unwrap(http.GET('/api/equipments/{id}', { params: { path: { id } } }))),
   /** from 부터 days 일 동안 날짜별 예약 수량. equipmentId 를 주면 그 장비만 */
   schedule: async (from: string, days: number, equipmentId?: number): Promise<Schedule> => {
@@ -138,7 +150,10 @@ export const api = {
   },
 
   /** 내 대여 내역 (최근 신청 순) */
-  myRentals: async () => (await unwrap(http.GET('/api/reservations/me', { params: { query: { size: 100 } } }))).content.map(toRental),
+  myRentals: async (page: number, status?: RentalStatus) => {
+    const result = await unwrap(http.GET('/api/reservations/me', { params: { query: { page, size: 100, status: status ? RENTAL_STATUS_API[status] : undefined } } }))
+    return { ...result, content: result.content.map(toRental) }
+  },
   /** 홈 "대여 현황" (로그인 없이, 신청자 정보 없음) */
   homeRentals: async () => (await unwrap(http.GET('/api/home/rentals', { params: { query: { limit: 4 } } }))).map(toRental),
   createRental: async (req: RentRequest): Promise<Rental> =>
@@ -153,12 +168,30 @@ export const api = {
   requestReturn: async (id: number) =>
     toRental(await unwrap(http.POST('/api/reservations/{id}/return-request', { params: { path: { id } } }))),
 
+  // 전자결재
+  /** 신청서에 자동으로 들어가는 내 부서 기본 결재선 */
+  approvalLine: (): Promise<Approver[]> => unwrap(http.GET('/api/approvals/line')),
+  searchApprovers: (q: string): Promise<Approver[]> => unwrap(http.GET('/api/approvals/approvers', { params: { query: { q } } })),
+  approvals: async (box: ApprovalBox, page: number) => {
+    const result = await unwrap(http.GET('/api/approvals', { params: { query: { box, page, size: 50 } } }))
+    return { ...result, content: result.content.map(toAdminReservation) }
+  },
+  /** 지금 결재할 문서 수 */
+  approvalCount: async () => (await unwrap(http.GET('/api/approvals/count'))).pending ?? 0,
+  approvalDocument: async (id: number) => toAdminReservation(await unwrap(http.GET('/api/approvals/{id}', { params: { path: { id } } }))),
+  decideApproval: async ({ id, approve, comment }: { id: number; approve: boolean; comment?: string }) => {
+    const params = { params: { path: { id } }, body: { comment } }
+    return toAdminReservation(await unwrap(approve ? http.POST('/api/approvals/{id}/approve', params) : http.POST('/api/approvals/{id}/reject', params)))
+  },
+
   /** 관심 장비 ID 목록 (로그인 필요) */
   favorites: () => unwrap(http.GET('/api/favorites')),
   /** on 이면 해제, 아니면 추가하고 바뀐 목록을 돌려준다 */
   toggleFavorite: async ({ id, on }: { id: number; on: boolean }) => {
+    const epoch = getAuthEpoch()
     const path = { params: { path: { equipmentId: id } } }
     await unwrap(on ? http.DELETE('/api/favorites/{equipmentId}', path) : http.PUT('/api/favorites/{equipmentId}', path))
+    ensureAuthEpoch(epoch)
     return api.favorites()
   },
 }
@@ -166,10 +199,10 @@ export const api = {
 /** 관리자 전용 API (/api/admin/**) */
 export const adminApi = {
   // 대여 처리
-  reservations: async (statuses: RentalStatus[]) =>
-    (await unwrap(http.GET('/api/admin/reservations', { params: { query: { status: statuses.map((s) => RENTAL_STATUS_API[s]), size: 200 } } }))).content.map(
-      toAdminReservation,
-    ),
+  reservations: async (statuses: RentalStatus[], page: number) => {
+    const result = await unwrap(http.GET('/api/admin/reservations', { params: { query: { status: statuses.map((s) => RENTAL_STATUS_API[s]), page, size: 200 } } }))
+    return { ...result, content: result.content.map(toAdminReservation) }
+  },
   reservationSummary: () => unwrap(http.GET('/api/admin/reservations/summary')),
   handleReservation: async ({ id, action }: { id: number; action: ReservationAction; no?: string }) =>
     toAdminReservation(await unwrap(http.PATCH('/api/admin/reservations/{id}/{action}', { params: { path: { id, action } } }))),
@@ -238,6 +271,11 @@ export const adminApi = {
   departments: () => unwrap(http.GET('/api/admin/departments')),
   addDepartment: (body: { name: string; parentId?: number }) => unwrap(http.POST('/api/admin/departments', { body })),
   renameDepartment: ({ id, name }: { id: number; name: string }) => unwrap(http.PUT('/api/admin/departments/{id}', { params: { path: { id } }, body: { name } })),
+  setDepartmentUrgentRental: ({ id, allowed }: { id: number; allowed: boolean }) =>
+    unwrap(http.PUT('/api/admin/departments/{id}/urgent-rental', { params: { path: { id } }, body: { allowed } })),
+  /** 부서 기본 결재선 (결재 순서대로). 빈 배열이면 결재선 없음 */
+  setDepartmentApprovers: ({ id, userIds }: { id: number; userIds: number[] }) =>
+    unwrap(http.PUT('/api/admin/departments/{id}/approvers', { params: { path: { id } }, body: { userIds } })),
   deleteDepartment: (id: number) => unwrap(http.DELETE('/api/admin/departments/{id}', { params: { path: { id } } })),
 
   // 공지 · 감사 로그 · 알림 설정 · 통계
@@ -250,10 +288,13 @@ export const adminApi = {
   stats: () => unwrap(http.GET('/api/admin/stats')),
   /** 서버가 만든 CSV 를 받아 파일로 저장한다 */
   downloadStatsCsv: async () => {
-    const res = await fetch('/api/admin/stats/export', { credentials: 'same-origin' })
-    if (!res.ok) throw new ApiError(`HTTP_${res.status}`, 'CSV를 받지 못했습니다.', res.status)
-    const name = decodeURIComponent(/filename\*=UTF-8''([^;]+)/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? `대여현황_${today()}.csv`)
-    const url = URL.createObjectURL(await res.blob())
+    const epoch = getAuthEpoch()
+    const pending = http.GET('/api/admin/stats/export', { parseAs: 'blob' })
+    const blob = await unwrap(pending)
+    const { response } = await pending
+    ensureAuthEpoch(epoch)
+    const name = decodeURIComponent(/filename\*=UTF-8''([^;]+)/.exec(response.headers.get('Content-Disposition') ?? '')?.[1] ?? `대여현황_${today()}.csv`)
+    const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
     a.download = name

@@ -3,12 +3,13 @@ import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useEquipmentList, useHomeRentals, useHomeSummary, useMyRentals, useNotices } from '../api/queries'
 import { useApp } from '../auth/AppContext'
-import { EquipmentThumb } from '../components/ui'
+import { Empty, EquipmentThumb, QueryFeedback } from '../components/ui'
 import { RENTAL_DOT, fullPeriod, isActive } from '../lib/format'
 import { useIsMobile } from '../lib/useMediaQuery'
 
 function Notices() {
-  const { data: notices = [] } = useNotices()
+  const query = useNotices()
+  const { data: notices = [] } = query
   const [all, setAll] = useState(false)
   const [open, setOpen] = useState(-1)
   const isMobile = useIsMobile()
@@ -25,6 +26,8 @@ function Notices() {
           <CaretRight size={14} />
         </button>
       </div>
+      <QueryFeedback query={query} />
+      {!query.isPending && !query.isError && shown.length === 0 && <Empty>등록된 공지사항이 없습니다.</Empty>}
       <div className="flex flex-col min-[900px]:pl-[clamp(0px,1.6vw,26px)]">
         {shown.map((n, i) => (
           <div key={n.id} className="flex flex-col">
@@ -43,7 +46,8 @@ function Notices() {
 
 function Stats() {
   const navigate = useNavigate()
-  const { data: s } = useHomeSummary()
+  const query = useHomeSummary()
+  const { data: s } = query
   const tiles: { label: string; icon: Icon; color: string; tint: string; value: number; sub: string; to: string }[] = [
     { label: '전체장비', icon: Stack, color: 'var(--color-accent)', tint: '#eff3fe', value: s?.totalUnits ?? 0, sub: `${s?.itemCount ?? 0}개 품목`, to: '/equipment' },
     { label: '대여가능', icon: CheckCircle, color: 'var(--color-ok)', tint: '#eaf6ef', value: s?.availableUnits ?? 0, sub: '즉시 신청 가능', to: '/equipment?status=대여가능' },
@@ -53,7 +57,8 @@ function Stats() {
   return (
     <section className="flex flex-col gap-[clamp(16px,1.6vw,22px)]">
       <h2 className="m-0 text-[clamp(22px,2vw,29px)] font-semibold">장비 현황</h2>
-      <div className="grid grid-cols-2 gap-[clamp(10px,1.28vw,18px)]">
+      <QueryFeedback query={query} />
+      {!query.isPending && !query.isError && <div className="grid grid-cols-2 gap-[clamp(10px,1.28vw,18px)]">
         {tiles.map((k) => (
           <button key={k.label} onClick={() => navigate(k.to)} className="flex min-h-[clamp(110px,11.2vw,171px)] cursor-pointer flex-col gap-2.5 rounded-2xl border-0 px-[clamp(16px,2.4vw,35px)] py-[clamp(16px,2.4vw,35px)] text-left font-[inherit] text-ink hover:shadow-md" style={{ background: k.tint }}>
             <span className="flex items-center gap-2.5 text-[clamp(15px,1.52vw,21px)] font-medium">
@@ -64,7 +69,7 @@ function Stats() {
             <span className="text-sm text-n-500 max-[899px]:hidden">{k.sub}</span>
           </button>
         ))}
-      </div>
+      </div>}
     </section>
   )
 }
@@ -87,8 +92,11 @@ function SearchBar() {
 function RentalCards() {
   const { user } = useApp()
   const navigate = useNavigate()
-  const { data: mine = [] } = useMyRentals(!!user)
-  const { data: ongoing = [] } = useHomeRentals(!user)
+  const mineQuery = useMyRentals(user?.id)
+  const ongoingQuery = useHomeRentals(!user)
+  const { data: mine = [] } = mineQuery
+  const { data: ongoing = [] } = ongoingQuery
+  const query = user ? mineQuery : ongoingQuery
   const { data: equipment = [] } = useEquipmentList()
   const rows = (user ? mine.filter((r) => isActive(r.status)) : ongoing).slice(0, 4)
   return (
@@ -100,6 +108,8 @@ function RentalCards() {
           <CaretRight size={14} />
         </button>
       </div>
+      <QueryFeedback query={query} />
+      {!query.isPending && !query.isError && rows.length === 0 && <Empty>진행 중인 대여가 없습니다.</Empty>}
       <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,250px),1fr))] gap-[clamp(12px,1.76vw,26px)] max-[899px]:grid-cols-2">
         {rows.map((r) => {
           const eq = equipment.find((e) => e.id === r.equipmentId)

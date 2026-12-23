@@ -126,6 +126,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/departments/{id}/urgent-rental": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 부서 긴급대여 허용 설정
+         * @description 기본은 불가. 해당 부서에 직접 소속된 사용자에게만 적용되며 하위 부서는 별도로 설정한다
+         */
+        put: operations["setUrgentRental"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/departments/{id}/approvers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 부서 기본 결재선 설정
+         * @description 해당 부서에 직접 소속된 사용자의 일반대여 신청서에 이 순서대로 결재자가 들어간다. 이미 올라간 신청서는 바뀌지 않는다
+         */
+        put: operations["setApprovers"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/reservations": {
         parameters: {
             query?: never;
@@ -220,6 +260,46 @@ export interface paths {
          * @description 세션 쿠키를 발급한다. 실패 code: LOGIN_FAILED, USER_PENDING, USER_REJECTED, USER_INACTIVE
          */
         post: operations["login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/approvals/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 결재 반려
+         * @description 지금 차례인 결재자만. 반려 사유가 필요하고 신청서는 바로 반려된다
+         */
+        post: operations["reject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/approvals/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 결재 승인
+         * @description 지금 차례인 결재자만. 마지막 결재자가 승인하면 관리자 최종 승인을 기다린다. 차례가 아니면 409 INVALID_STATE
+         */
+        post: operations["approve"];
         delete?: never;
         options?: never;
         head?: never;
@@ -513,7 +593,7 @@ export interface paths {
          * 가입 거절
          * @description PENDING → REJECTED. 승인 대기가 아니면 409 INVALID_STATE
          */
-        patch: operations["reject"];
+        patch: operations["reject_1"];
         trace?: never;
     };
     "/api/admin/users/{id}/approve": {
@@ -533,7 +613,7 @@ export interface paths {
          * 가입 승인
          * @description PENDING, REJECTED → ACTIVE. 이미 승인된 계정이면 409 INVALID_STATE
          */
-        patch: operations["approve"];
+        patch: operations["approve_1"];
         trace?: never;
     };
     "/api/admin/users/{id}/active": {
@@ -884,6 +964,103 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 결재함
+         * @description box: PENDING 지금 결재할 문서(먼저 신청한 순), UPCOMING 앞 단계 결재를 기다리는 문서, DONE 내가 결재한 문서
+         */
+        get: operations["box"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/approvals/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 결재 문서
+         * @description 결재선에 든 사람, 신청자, 관리자만 볼 수 있다. 아니면 404
+         */
+        get: operations["document"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/approvals/line": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 내 부서 기본 결재선
+         * @description 일반대여 신청서에 자동으로 들어가는 결재자. 신청자 본인과 사용 중지된 계정은 빠진다
+         */
+        get: operations["myLine"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/approvals/count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 결재할 문서 수 */
+        get: operations["count"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/approvals/approvers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 결재자 검색
+         * @description 이름·직위·부서로 찾는다. 본인은 빠지고 최대 20명
+         */
+        get: operations["approvers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/users": {
         parameters: {
             query?: never;
@@ -1173,6 +1350,12 @@ export interface components {
         RenameRequest: {
             name: string;
         };
+        UrgentRentalRequest: {
+            allowed: boolean;
+        };
+        ApproversRequest: {
+            userIds: number[];
+        };
         ReservationItemRequest: {
             /** Format: int64 */
             equipmentId: number;
@@ -1190,6 +1373,21 @@ export interface components {
             purpose: string;
             urgentReason?: string;
             note?: string;
+            approverIds?: number[];
+        };
+        ApprovalStepResponse: {
+            /** Format: int32 */
+            step: number;
+            /** Format: int64 */
+            approverId: number;
+            approverName: string;
+            departmentName: string | null;
+            position: string | null;
+            /** @enum {string} */
+            status: "PENDING" | "APPROVED" | "REJECTED" | "SKIPPED";
+            comment: string | null;
+            /** Format: date-time */
+            decidedAt: string | null;
         };
         ReservationItemResponse: {
             /** Format: int64 */
@@ -1216,6 +1414,7 @@ export interface components {
             urgentReason: string | null;
             note: string | null;
             items: components["schemas"]["ReservationItemResponse"][];
+            approvals: components["schemas"]["ApprovalStepResponse"][];
             /** Format: date-time */
             createdAt: string;
         };
@@ -1246,6 +1445,37 @@ export interface components {
             departmentName: string | null;
             position: string | null;
             passwordTemporary: boolean;
+            urgentRentalAllowed: boolean;
+        };
+        DecisionRequest: {
+            comment?: string;
+        };
+        AdminReservationResponse: {
+            /** Format: int64 */
+            id: number;
+            rentalNo: string;
+            /** @enum {string} */
+            type: "NORMAL" | "URGENT";
+            /** @enum {string} */
+            status: "REQUESTED" | "APPROVED" | "CHECKED_OUT" | "RETURN_REQUESTED" | "OVERDUE" | "RETURNED" | "REJECTED" | "CANCELED";
+            /** Format: date */
+            start: string;
+            /** Format: date */
+            end: string;
+            purpose: string;
+            urgentReason: string | null;
+            note: string | null;
+            items: components["schemas"]["ReservationItemResponse"][];
+            approvals: components["schemas"]["ApprovalStepResponse"][];
+            /** Format: int64 */
+            userId: number;
+            userName: string;
+            userLoginId: string;
+            departmentName: string | null;
+            position: string | null;
+            needsPostApproval: boolean;
+            /** Format: date-time */
+            createdAt: string;
         };
         PasswordResetResponse: {
             temporaryPassword: string;
@@ -1331,32 +1561,6 @@ export interface components {
             qrCode: string;
             /** @enum {string} */
             condition: "NORMAL" | "REPAIR" | "LOST";
-        };
-        AdminReservationResponse: {
-            /** Format: int64 */
-            id: number;
-            rentalNo: string;
-            /** @enum {string} */
-            type: "NORMAL" | "URGENT";
-            /** @enum {string} */
-            status: "REQUESTED" | "APPROVED" | "CHECKED_OUT" | "RETURN_REQUESTED" | "OVERDUE" | "RETURNED" | "REJECTED" | "CANCELED";
-            /** Format: date */
-            start: string;
-            /** Format: date */
-            end: string;
-            purpose: string;
-            urgentReason: string | null;
-            note: string | null;
-            items: components["schemas"]["ReservationItemResponse"][];
-            /** Format: int64 */
-            userId: number;
-            userName: string;
-            userLoginId: string;
-            departmentName: string | null;
-            position: string | null;
-            needsPostApproval: boolean;
-            /** Format: date-time */
-            createdAt: string;
         };
         EquipmentStatusRequest: {
             /** @enum {string} */
@@ -1451,6 +1655,24 @@ export interface components {
             name: string;
             icon: string;
         };
+        PageResponseAdminReservationResponse: {
+            content: components["schemas"]["AdminReservationResponse"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            totalElements: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
+        ApproverResponse: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            departmentName: string | null;
+            position: string | null;
+        };
         PageResponseAdminUserResponse: {
             content: components["schemas"]["AdminUserResponse"][];
             /** Format: int32 */
@@ -1479,17 +1701,6 @@ export interface components {
             monthCount: number;
             topEquipment: components["schemas"]["RankItem"][];
             departments: components["schemas"]["DepartmentUsage"][];
-        };
-        PageResponseAdminReservationResponse: {
-            content: components["schemas"]["AdminReservationResponse"][];
-            /** Format: int32 */
-            page: number;
-            /** Format: int32 */
-            size: number;
-            /** Format: int64 */
-            totalElements: number;
-            /** Format: int32 */
-            totalPages: number;
         };
         AdminReservationSummary: {
             /** Format: int64 */
@@ -1568,6 +1779,8 @@ export interface components {
             sortOrder: number;
             /** Format: int64 */
             userCount: number;
+            urgentRentalAllowed: boolean;
+            approvers: components["schemas"]["ApproverResponse"][];
             children: components["schemas"]["AdminDepartmentResponse"][];
         };
         AuditLogResponse: {
@@ -1841,6 +2054,54 @@ export interface operations {
             };
         };
     };
+    setUrgentRental: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UrgentRentalRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    setApprovers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproversRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     create: {
         parameters: {
             query?: never;
@@ -1947,6 +2208,58 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["MeResponse"];
+                };
+            };
+        };
+    };
+    reject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AdminReservationResponse"];
+                };
+            };
+        };
+    };
+    approve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AdminReservationResponse"];
                 };
             };
         };
@@ -2380,7 +2693,7 @@ export interface operations {
             };
         };
     };
-    reject: {
+    reject_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -2402,7 +2715,7 @@ export interface operations {
             };
         };
     };
-    approve: {
+    approve_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -2825,6 +3138,116 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["CategoryResponse"][];
+                };
+            };
+        };
+    };
+    box: {
+        parameters: {
+            query?: {
+                box?: "PENDING" | "UPCOMING" | "DONE";
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageResponseAdminReservationResponse"];
+                };
+            };
+        };
+    };
+    document: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AdminReservationResponse"];
+                };
+            };
+        };
+    };
+    myLine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApproverResponse"][];
+                };
+            };
+        };
+    };
+    count: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        [key: string]: number;
+                    };
+                };
+            };
+        };
+    };
+    approvers: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApproverResponse"][];
                 };
             };
         };

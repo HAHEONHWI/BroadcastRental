@@ -65,6 +65,9 @@ public class User extends BaseTimeEntity {
 	@Column(nullable = false)
 	private boolean passwordTemporary;
 
+	@Column(nullable = false)
+	private long authVersion;
+
 	/** 서버 시작 시 만드는 첫 관리자. 승인 절차 없이 바로 ACTIVE */
 	public static User initialAdmin(String loginId, String passwordHash, String name) {
 		User u = new User();
@@ -109,22 +112,26 @@ public class User extends BaseTimeEntity {
 
 	public void changeRole(Role role) {
 		this.role = role;
+		authVersion++;
 	}
 
 	public void changeActive(boolean active) {
 		this.active = active;
+		authVersion++;
 	}
 
 	/** 본인이 비밀번호를 바꾼다. 임시 비밀번호 표시도 지운다 */
 	public void changePassword(String passwordHash) {
 		this.passwordHash = passwordHash;
 		this.passwordTemporary = false;
+		authVersion++;
 	}
 
 	/** 관리자가 임시 비밀번호로 초기화한다. 로그인하면 본인이 바꾸도록 안내한다 */
 	public void resetPassword(String passwordHash) {
 		this.passwordHash = passwordHash;
 		this.passwordTemporary = true;
+		authVersion++;
 	}
 
 	public void changeEmail(String email) {

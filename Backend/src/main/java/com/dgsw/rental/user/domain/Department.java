@@ -37,6 +37,9 @@ public class Department extends BaseTimeEntity {
 	@Column(nullable = false)
 	private int sortOrder;
 
+	@Column(nullable = false)
+	private boolean urgentRentalAllowed;
+
 	@OneToMany(mappedBy = "parent")
 	@OrderBy("sortOrder, id")
 	private List<Department> children = new ArrayList<>();

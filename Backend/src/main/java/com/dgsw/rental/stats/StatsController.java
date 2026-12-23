@@ -1,6 +1,7 @@
 package com.dgsw.rental.stats;
 
 import com.dgsw.rental.common.time.AppTime;
+import com.dgsw.rental.equipment.repository.UnitHolds;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.nio.charset.StandardCharsets;
@@ -57,12 +58,12 @@ public class StatsController {
 		List<DepartmentUsage> depts = jdbc.query("""
 			SELECT CASE WHEN pd.id IS NULL THEN coalesce(d.name, '부서 없음') ELSE pd.name || ' ' || d.name END AS name,
 			       count(*) AS n,
-			       count(*) FILTER (WHERE r.status = 'OVERDUE') AS late
+			       count(*) FILTER (WHERE %s) AS late
 			FROM reservation r JOIN users u ON u.id = r.user_id
 			LEFT JOIN department d ON d.id = u.department_id LEFT JOIN department pd ON pd.id = d.parent_id
 			WHERE %s AND r.start_at >= :since
 			GROUP BY 1 ORDER BY n DESC, 1
-			""".formatted(COUNTED), Map.of("since", since), (rs, i) -> new DepartmentUsage(rs.getString("name"), rs.getLong("n"), rs.getLong("late")));
+			""".formatted(UnitHolds.OVERDUE, COUNTED), Map.of("since", since), (rs, i) -> new DepartmentUsage(rs.getString("name"), rs.getLong("n"), rs.getLong("late")));
 		return new StatsResponse(month, top, depts);
 	}
 
@@ -100,7 +101,17 @@ public class StatsController {
 		"RETURN_REQUESTED", "반납 신청", "OVERDUE", "연체", "RETURNED", "반납 완료", "REJECTED", "반려", "CANCELED", "취소");
 
 	private static String cell(String v) {
-		return "\"" + (v == null ? "" : v.replace("\"", "\"\"")) + "\"";
+		String value = v == null ? "" : v;
+		int offset = 0;
+		while (offset < value.length()) {
+			int c = value.codePointAt(offset);
+			if (!Character.isWhitespace(c) && !Character.isSpaceChar(c) && !Character.isISOControl(c) && Character.getType(c) != Character.FORMAT) break;
+			offset += Character.charCount(c);
+		}
+		if (offset < value.length() && "=+-@＝＋－＠".indexOf(value.codePointAt(offset)) >= 0) {
+			value = "'" + value;
+		}
+		return "\"" + value.replace("\"", "\"\"") + "\"";
 	}
 
 	private static String date(OffsetDateTime t) {

@@ -35,7 +35,11 @@ public record ReservationRequest(
 	String urgentReason,
 
 	@Size(max = 500, message = "비고는 500자 이하로 입력하세요.")
-	String note
+	String note,
+
+	/** 일반대여에서 부서 기본 결재선 뒤에 덧붙일 결재자 (순서대로). 긴급대여는 무시한다 */
+	@Size(max = 3, message = "결재자는 3명까지 추가할 수 있습니다.")
+	List<Long> approverIds
 ) {
 
 	public record ReservationItemRequest(

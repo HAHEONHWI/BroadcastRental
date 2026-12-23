@@ -1,18 +1,25 @@
 package com.dgsw.rental.notify;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static com.dgsw.rental.Fixtures.rentRequest;
 
 import com.dgsw.rental.TestcontainersConfiguration;
+import com.dgsw.rental.Browser;
+import com.dgsw.rental.Fixtures;
 import com.dgsw.rental.auth.AuthService;
 import com.dgsw.rental.auth.dto.SignupRequest;
+import com.dgsw.rental.common.time.AppTime;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.resttestclient.TestRestTemplate;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
@@ -20,10 +27,12 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
+import tools.jackson.databind.ObjectMapper;
 
 /** SMTP 를 설정하면 메일로 알림이 간다. 받은 메일은 Mailpit API 로 확인한다 */
 @Import(TestcontainersConfiguration.class)
-@SpringBootTest
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@AutoConfigureTestRestTemplate
 @ActiveProfiles("local")
 class MailNotificationTests {
 
@@ -51,6 +60,12 @@ class MailNotificationTests {
 
 	@Autowired
 	AuthService authService;
+
+	@Autowired
+	TestRestTemplate rest;
+
+	@Autowired
+	ObjectMapper json;
 
 	@BeforeEach
 	void clear() throws Exception {
@@ -88,6 +103,24 @@ class MailNotificationTests {
 		} finally {
 			jdbc.update("update app_setting set value = 'true' where key = 'notify.approval-request'");
 		}
+	}
+
+	@Test
+	void approvingARentalDeliversTheBorrowersApprovalEmail() throws Exception {
+		Fixtures fx = new Fixtures(rest, jdbc);
+		Browser user = fx.newUser();
+		Browser admin = fx.admin();
+		user.patch("/api/me", Map.of("email", "approved-borrower@example.test"));
+		long equipment = fx.newEquipment(1);
+		long id = json.readTree(user.post("/api/reservations", rentRequest(equipment, 1,
+			AppTime.today().plusDays(1), AppTime.today().plusDays(2))).getBody()).get("id").asLong();
+		clear();
+
+		assertThat(admin.patch("/api/admin/reservations/" + id + "/approve").getBody()).contains("\"status\":\"APPROVED\"");
+
+		assertThat(inbox()).contains("\"total\":1", "approved-borrower@example.test", "대여 승인");
+		admin.patch("/api/admin/reservations/" + id + "/approve");
+		assertThat(inbox()).contains("\"total\":1");
 	}
 
 	private static String inbox() throws Exception {

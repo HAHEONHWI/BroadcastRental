@@ -30,13 +30,14 @@ export function TableBox({ children, minWidth }: { children: ReactNode; minWidth
   )
 }
 
-export function Switch({ on, onChange, label }: { on: boolean; onChange: () => void; label: string }) {
+export function Switch({ on, onChange, label, disabled }: { on: boolean; onChange: () => void; label: string; disabled?: boolean }) {
   return (
     <button
       onClick={onChange}
       role="switch"
       aria-checked={on}
       aria-label={label}
+      disabled={disabled}
       className="relative h-5 w-9 flex-none cursor-pointer rounded-full p-0"
       style={{ border: `1px solid ${on ? 'var(--color-accent)' : 'var(--color-neutral-700)'}`, background: on ? 'var(--color-accent)' : 'var(--color-neutral-900)' }}
     >

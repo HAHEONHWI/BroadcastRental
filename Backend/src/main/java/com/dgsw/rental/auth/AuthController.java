@@ -39,6 +39,7 @@ public class AuthController {
 
 	private final AuthService authService;
 	private final AuditLogger auditLogger;
+	private final LoginRateLimiter loginRateLimiter;
 	private final SecurityContextRepository securityContextRepository = new HttpSessionSecurityContextRepository();
 	private final SecurityContextHolderStrategy contextHolder = SecurityContextHolder.getContextHolderStrategy();
 
@@ -52,16 +53,14 @@ public class AuthController {
 	@Operation(summary = "로그인", description = "세션 쿠키를 발급한다. 실패 code: LOGIN_FAILED, USER_PENDING, USER_REJECTED, USER_INACTIVE")
 	@PostMapping("/auth/login")
 	public MeResponse login(@Valid @RequestBody LoginRequest req, HttpServletRequest request, HttpServletResponse response) {
+		loginRateLimiter.check(req.loginId(), request.getRemoteAddr());
 		LoginUser user = authService.login(req);
 		auditLogger.log(user.id(), "로그인", "로그인");
 		// 세션 고정 공격 방지: 로그인 전부터 있던 세션이면 ID를 새로 바꾼다
 		if (request.getSession(false) != null) {
 			request.changeSessionId();
 		}
-		SecurityContext context = contextHolder.createEmptyContext();
-		context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(user, null, user.authorities()));
-		contextHolder.setContext(context);
-		securityContextRepository.saveContext(context, request, response);
+		saveUser(user, request, response);
 		return authService.me(user.id());
 	}
 
@@ -88,7 +87,16 @@ public class AuthController {
 	@PutMapping("/me/password")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	public void changePassword(@Parameter(hidden = true) @AuthenticationPrincipal LoginUser user, @Valid @RequestBody PasswordChangeRequest req,
-		HttpServletRequest request) {
-		authService.changePassword(user.id(), req, request.getSession().getId());
+		HttpServletRequest request, HttpServletResponse response) {
+		LoginUser refreshed = authService.changePassword(user.id(), req, request.getSession().getId());
+		request.changeSessionId();
+		saveUser(refreshed, request, response);
+	}
+
+	private void saveUser(LoginUser user, HttpServletRequest request, HttpServletResponse response) {
+		SecurityContext context = contextHolder.createEmptyContext();
+		context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(user, null, user.authorities()));
+		contextHolder.setContext(context);
+		securityContextRepository.saveContext(context, request, response);
 	}
 }

@@ -136,4 +136,52 @@ class AdminReservationApiTests {
 	private int activeItems(long reservationId) {
 		return jdbc.queryForObject("select count(*) from reservation_item where reservation_id = ? and active", Integer.class, reservationId);
 	}
+
+	@Test
+	void overdueReturnRequestHoldsStockAndRemainsTrackedUntilConfirmed() {
+		Browser user = fx.newUser();
+		Browser admin = fx.admin();
+		long eq = fx.newEquipment(1);
+		long id = json.readTree(user.post("/api/reservations", rentRequest(eq, 1, today.plusDays(1), today.plusDays(2))).getBody()).get("id").asLong();
+		admin.patch("/api/admin/reservations/" + id + "/approve");
+		admin.patch("/api/admin/reservations/" + id + "/checkout");
+		jdbc.update("update reservation set start_at = now() - interval '2 days', end_at = now() - interval '1 hour' where id = ?", id);
+		jdbc.update("update reservation_item set start_at = now() - interval '2 days', end_at = now() - interval '1 hour' where reservation_id = ?", id);
+		scheduler.markOverdue();
+		long before = json.readTree(admin.get("/api/admin/reservations/summary").getBody()).get("overdue").asLong();
+
+		assertThat(user.post("/api/reservations/" + id + "/return-request", null).getBody()).contains("\"status\":\"RETURN_REQUESTED\"");
+		assertThat(json.readTree(user.get("/api/equipments/" + eq).getBody()).get("avail").asInt()).isZero();
+		assertError(user.post("/api/reservations", rentRequest(eq, 1, today.plusDays(1), today.plusDays(1))), HttpStatus.CONFLICT, "RESERVATION_CONFLICT");
+		assertThat(json.readTree(admin.get("/api/admin/reservations/summary").getBody()).get("overdue").asLong()).isEqualTo(before);
+		assertThat(admin.get("/api/admin/reservations?status=OVERDUE&size=200").getBody()).contains("\"id\":" + id + ",");
+		assertThat(admin.post("/api/admin/reservations/" + id + "/remind", null).getStatusCode()).isEqualTo(HttpStatus.OK);
+		scheduler.markOverdue();
+		assertThat(jdbc.queryForObject("select status from reservation where id = ?", String.class, id)).isEqualTo("RETURN_REQUESTED");
+
+		assertThat(admin.patch("/api/admin/reservations/" + id + "/return").getStatusCode()).isEqualTo(HttpStatus.OK);
+		assertThat(json.readTree(user.get("/api/equipments/" + eq).getBody()).get("avail").asInt()).isEqualTo(1);
+		assertThat(user.post("/api/reservations", rentRequest(eq, 1, today.plusDays(1), today.plusDays(1))).getStatusCode()).isEqualTo(HttpStatus.CREATED);
+	}
+
+	@Test
+	void pendingReturnCrossingDeadlineKeepsQueueAndNotifiesOverdueOnce() {
+		Browser user = fx.newUser();
+		Browser admin = fx.admin();
+		long eq = fx.newEquipment(1);
+		long id = json.readTree(user.post("/api/reservations", rentRequest(eq, 1, today.plusDays(1), today.plusDays(2))).getBody()).get("id").asLong();
+		admin.patch("/api/admin/reservations/" + id + "/approve");
+		admin.patch("/api/admin/reservations/" + id + "/checkout");
+		user.post("/api/reservations/" + id + "/return-request", null);
+		jdbc.update("update reservation set start_at = now() - interval '2 days', end_at = now() - interval '1 hour' where id = ?", id);
+		jdbc.update("update reservation_item set start_at = now() - interval '2 days', end_at = now() - interval '1 hour' where reservation_id = ?", id);
+
+		assertThat(json.readTree(user.get("/api/equipments/" + eq).getBody()).get("avail").asInt()).isZero();
+		scheduler.markOverdue();
+		assertThat(jdbc.queryForObject("select status from reservation where id = ?", String.class, id)).isEqualTo("RETURN_REQUESTED");
+		assertThat(jdbc.queryForObject("select count(*) from audit_log where message = (select rental_no || ' 연체 전환' from reservation where id = ?)", Long.class, id)).isEqualTo(1);
+		scheduler.markOverdue();
+		assertThat(jdbc.queryForObject("select count(*) from audit_log where message = (select rental_no || ' 연체 전환' from reservation where id = ?)", Long.class, id)).isEqualTo(1);
+		admin.patch("/api/admin/reservations/" + id + "/return");
+	}
 }

@@ -135,6 +135,11 @@ public class Reservation extends BaseTimeEntity {
 		status = ReservationStatus.RETURN_REQUESTED;
 	}
 
+	public boolean isOverdue(OffsetDateTime now) {
+		return status == ReservationStatus.OVERDUE
+			|| ((status == ReservationStatus.CHECKED_OUT || status == ReservationStatus.RETURN_REQUESTED) && !endAt.isAfter(now));
+	}
+
 	/** 허용되지 않는 상태 변경은 409 INVALID_STATE */
 	private static void require(boolean allowed, String message) {
 		if (!allowed) {

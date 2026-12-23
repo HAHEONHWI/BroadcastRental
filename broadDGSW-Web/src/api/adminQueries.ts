@@ -1,10 +1,18 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useApp } from '../auth/AppContext'
 import { ApiError, adminApi, api } from './client'
 import type { RentalStatus } from './types'
+import { ensureAuthEpoch, getAuthEpoch } from './http'
 
-export const useAdminReservations = (statuses: RentalStatus[]) =>
-  useQuery({ queryKey: ['admin', 'reservations', statuses], queryFn: () => adminApi.reservations(statuses) })
+export function useAdminReservations(statuses: RentalStatus[]) {
+  const query = useInfiniteQuery({
+    queryKey: ['admin', 'reservations', statuses],
+    queryFn: ({ pageParam }) => adminApi.reservations(statuses, pageParam),
+    initialPageParam: 0,
+    getNextPageParam: (last) => last.page + 1 < last.totalPages ? last.page + 1 : undefined,
+  })
+  return { ...query, data: query.data?.pages.flatMap((page) => page.content), total: query.data?.pages[0]?.totalElements }
+}
 export const useReservationSummary = () => useQuery({ queryKey: ['admin', 'reservations', 'summary'], queryFn: adminApi.reservationSummary })
 export const useSignupRequests = () => useQuery({ queryKey: ['admin', 'signups'], queryFn: adminApi.signupRequests })
 export const useAdminUsers = (q: string) => useQuery({ queryKey: ['admin', 'users', q], queryFn: () => adminApi.users(q) })
@@ -29,10 +37,15 @@ export function useAdminAction<T, R = unknown>(fn: (arg: T) => Promise<R>, succe
   const { showToast } = useApp()
   return useMutation({
     mutationFn: fn,
-    onSuccess: (result, arg) => {
+    onMutate: getAuthEpoch,
+    onSuccess: (result, arg, epoch) => {
+      ensureAuthEpoch(epoch)
       qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'me' })
       if (success) showToast(typeof success === 'function' ? success(arg, result) : success)
     },
-    onError: (err) => showToast(err instanceof ApiError ? err.message : '처리하지 못했습니다'),
+    onError: (err) => {
+      if (err instanceof ApiError && err.code === 'AUTH_CHANGED') return
+      showToast(err instanceof ApiError ? err.message : '처리하지 못했습니다')
+    },
   })
 }

@@ -6,6 +6,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.dgsw.rental.Browser;
 import com.dgsw.rental.Fixtures;
 import com.dgsw.rental.TestcontainersConfiguration;
+import com.dgsw.rental.common.time.AppTime;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.TestRestTemplate;
@@ -45,5 +47,25 @@ class StatsApiTests {
 		assertThat(csv.getBody()).startsWith("﻿신청번호,").contains("R-LOCAL-004", "\"연체\"");
 
 		assertError(fx.newUser().get("/api/admin/stats"), HttpStatus.FORBIDDEN, "FORBIDDEN");
+	}
+
+	@Test
+	void csvKeepsUntrustedNamesAsText() {
+		Fixtures fx = new Fixtures(rest, jdbc);
+		Browser user = fx.newUser();
+		long userId = jdbc.queryForObject("select id from users order by id desc limit 1", Long.class);
+		long equipmentId = fx.newEquipment(1);
+		assertThat(user.post("/api/reservations", Fixtures.rentRequest(equipmentId, 1,
+			AppTime.today().plusDays(1), AppTime.today().plusDays(1))).getStatusCode()).isEqualTo(HttpStatus.CREATED);
+		Browser admin = fx.admin();
+		for (String name : List.of("=1+1", "+1", "-1", "@SUM(1)", "\t=1+1", "\r=1+1", "\n=1+1", "  =1+1", "\u00a0=1+1", "\ufeff=1+1", "＝1+1", "＋1", "－1", "＠SUM(1)")) {
+			jdbc.update("update users set name = ? where id = ?", name, userId);
+			assertThat(admin.get("/api/admin/stats/export").getBody()).as(name)
+				.contains("\"'" + name + "\"");
+		}
+		String ordinary = "김철수, \"방송부\"\n담당";
+		jdbc.update("update users set name = ? where id = ?", ordinary, userId);
+		assertThat(admin.get("/api/admin/stats/export").getBody())
+			.contains("\"김철수, \"\"방송부\"\"\n담당\"");
 	}
 }

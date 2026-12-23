@@ -52,6 +52,10 @@ springdoc:
     path: /api/swagger-ui
 
 app:
+  security:
+    login:
+      account-limit: ${LOGIN_ACCOUNT_LIMIT:10}
+      source-limit: ${LOGIN_SOURCE_LIMIT:600}
   # 장비 사진 등 업로드 파일 위치 (storage.type 이 local 일 때, Docker 에서는 /app/uploads 볼륨)
   upload-dir: ${UPLOAD_DIR:uploads}
   storage:

@@ -12,12 +12,14 @@ import {
   NotePencil,
   SignOut,
   Stack,
+  Stamp,
   UserCircle,
   X,
   type Icon,
 } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
+import { useApprovalCount } from '../api/queries'
 import { useApp } from '../auth/AppContext'
 import logo from '../assets/dgsw-logo.png'
 import { useIsMobile } from '../lib/useMediaQuery'
@@ -33,8 +35,12 @@ const SERVICE: NavItem[] = [
   { to: '/', label: '홈', icon: House },
   { to: '/equipment', label: '장비조회', icon: MagnifyingGlass },
   { to: '/rent', label: '대여요청', icon: NotePencil },
+  { to: '/approvals', label: '결재함', icon: Stamp },
   { to: '/my', label: '마이페이지', icon: UserCircle },
 ]
+
+/** 결재함은 로그인했을 때만 메뉴에 보인다 */
+const serviceFor = (loggedIn: boolean) => SERVICE.filter((n) => loggedIn || n.to !== '/approvals')
 
 const ADMIN: NavItem[] = [
   { to: '/admin/equipment', label: '장비 관리', icon: Stack },
@@ -57,6 +63,7 @@ function Header({ onMenu, drawerOpen }: { onMenu: () => void; drawerOpen: boolea
   const isMobile = useIsMobile()
   const navigate = useNavigate()
   const { pathname } = useLocation()
+  const { data: pendingApprovals = 0 } = useApprovalCount(user?.id)
   // 메뉴를 연 페이지를 기억해 두면 다른 페이지로 가는 순간 저절로 닫힌다
   const [adminOpenAt, setAdminOpenAt] = useState<string | null>(null)
   const adminOpen = adminOpenAt === pathname
@@ -72,9 +79,12 @@ function Header({ onMenu, drawerOpen }: { onMenu: () => void; drawerOpen: boolea
         </button>
         {!isMobile && (
           <nav className="flex items-center gap-[clamp(20px,2.72vw,42px)]">
-            {SERVICE.slice(1, 3).map((n) => (
-              <NavLink key={n.to} to={n.to} className="py-1.5 text-[clamp(16px,1.2vw,16px)] whitespace-nowrap no-underline hover:!text-accent" style={{ color: linkColor(n.to) }}>
+            {serviceFor(!!user).filter((n) => n.to !== '/' && n.to !== '/my').map((n) => (
+              <NavLink key={n.to} to={n.to} className="flex items-center gap-1.5 py-1.5 text-[clamp(16px,1.2vw,16px)] whitespace-nowrap no-underline hover:!text-accent" style={{ color: linkColor(n.to) }}>
                 {n.label}
+                {n.to === '/approvals' && pendingApprovals > 0 && (
+                  <span className="rounded-full bg-accent px-1.5 text-xs leading-5 text-white" aria-label={`결재할 문서 ${pendingApprovals}건`}>{pendingApprovals}</span>
+                )}
               </NavLink>
             ))}
             {user?.role === 'ADMIN' && (
@@ -140,7 +150,7 @@ function Drawer({ onClose }: { onClose: () => void }) {
   const { user, logout, openModal } = useApp()
   const { pathname } = useLocation()
   const navigate = useNavigate()
-  const groups = [{ label: '서비스', items: SERVICE }, ...(user?.role === 'ADMIN' ? [{ label: '관리자', items: ADMIN }] : [])]
+  const groups = [{ label: '서비스', items: serviceFor(!!user) }, ...(user?.role === 'ADMIN' ? [{ label: '관리자', items: ADMIN }] : [])]
   const go = (to: string) => {
     navigate(to)
     onClose()
@@ -262,6 +272,7 @@ function TemporaryPasswordBanner() {
 }
 
 export function Layout() {
+  const { user } = useApp()
   const isMobile = useIsMobile()
   const { pathname } = useLocation()
   const [drawerAt, setDrawerAt] = useState<string | null>(null)
@@ -276,7 +287,7 @@ export function Layout() {
       <Header onMenu={() => setDrawer(!drawer)} drawerOpen={drawer} />
       <main className="mx-auto flex w-full max-w-[1440px] flex-col gap-8 px-[clamp(16px,2.4vw,32px)] pt-[clamp(20px,2.72vw,38px)] pb-[clamp(40px,4vw,64px)]">
         <TemporaryPasswordBanner />
-        <Outlet />
+        <Outlet key={user?.id ?? 'guest'} />
       </main>
       <Footer />
       {isMobile && <BottomNav onMenu={() => setDrawer(true)} />}
